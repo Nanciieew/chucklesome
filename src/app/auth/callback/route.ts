@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (!code) {
-    return signInError(origin, "The sign-in link is incomplete. Start again using Log in with Google.");
+    return signInError(origin, "The sign-in link is incomplete. Start again using Continue with Google.");
   }
 
   try {
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
 
     if (exchangeError) {
-      return signInError(origin, "The sign-in link could not be verified or has expired. Start again using Log in with Google.");
+      return signInError(origin, "The sign-in link could not be verified or has expired. Start again using Continue with Google.");
     }
 
     const { data: { user }, error: userError } = await supabase.auth.getUser();

@@ -1,0 +1,446 @@
+.page {
+  --sign-in-background: #f8f7f3;
+  --sign-in-foreground: #292823;
+  --sign-in-muted: #74726c;
+  --sign-in-border: #dedcd5;
+  --sign-in-accent: #8f352f;
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  padding: 28px clamp(24px, 4vw, 64px) 22px;
+  background: var(--sign-in-background);
+  color: var(--sign-in-foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+:global(.dark) .page {
+  --sign-in-background: #181816;
+  --sign-in-foreground: #f4f1e9;
+  --sign-in-muted: #aaa69e;
+  --sign-in-border: #393832;
+  --sign-in-accent: #eea697;
+}
+
+.header,
+.main,
+.footer {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 30px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brandMark {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: #8f352f;
+  color: #fff8ed;
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 29px;
+  font-weight: 750;
+  letter-spacing: -1.6px;
+}
+
+.brandLabel {
+  border-left: 1px solid var(--sign-in-border);
+  padding-left: 15px;
+  color: var(--sign-in-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.workspaceLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sign-in-muted);
+  font-size: 12px;
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sign-in-accent);
+}
+
+.main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(40px, 6vw, 96px);
+}
+
+.hero {
+  position: relative;
+  display: flex;
+  min-height: 640px;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1px solid #883c35;
+  border-radius: 28px;
+  padding: clamp(32px, 4vw, 56px);
+  background: #7e302b;
+  color: #fff9ef;
+  isolation: isolate;
+  animation: enter 650ms ease-out both;
+}
+
+.heroRing {
+  position: absolute;
+  z-index: -1;
+  right: -310px;
+  bottom: -290px;
+  width: 760px;
+  height: 760px;
+  border: 1px solid #ffffff12;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 64px #ffffff04,
+    0 0 0 128px #ffffff04;
+}
+
+.eyebrow {
+  margin-bottom: 30px;
+  color: #e8c4b9;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.headline {
+  font-size: clamp(44px, 4.6vw, 66px);
+  font-weight: 700;
+  letter-spacing: -3.2px;
+  line-height: 1.08;
+}
+
+.headline span {
+  color: #ffc6a1;
+  font-style: italic;
+}
+
+.heroDescription {
+  margin-top: 24px;
+  color: #edd6cd;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.artwork {
+  position: relative;
+  width: 100%;
+  max-width: 350px;
+  height: 205px;
+  margin: 44px auto 26px;
+  animation: float 7s ease-in-out infinite;
+}
+
+.captionCard {
+  position: absolute;
+  top: 15px;
+  left: 12px;
+  width: 258px;
+  border: 1px solid #fff7e6;
+  border-radius: 17px;
+  padding: 23px 26px;
+  transform: rotate(-8deg);
+  background: #fff5e4;
+  color: #7e302b;
+  box-shadow: 0 18px 40px #3f130e33;
+}
+
+.captionCard p {
+  margin-top: 12px;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  line-height: 1.4;
+}
+
+.captionCard p span {
+  color: #a6604e;
+}
+
+.captionRule {
+  display: block;
+  width: 38px;
+  height: 3px;
+  margin-top: 16px;
+  border-radius: 2px;
+  background: #dfbda8;
+}
+
+.replyBubble {
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  width: 116px;
+  height: 70px;
+  border-radius: 18px 18px 18px 3px;
+  transform: rotate(9deg);
+  background: #ffc6a1;
+  box-shadow: 0 10px 22px #3f130e22;
+}
+
+.replyBubble span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7e302b;
+  animation: dot 1.7s ease-in-out infinite;
+}
+
+.replyBubble span:nth-child(2) {
+  animation-delay: 150ms;
+}
+.replyBubble span:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+.sparkle {
+  position: absolute;
+  top: -10px;
+  right: 12px;
+  color: #ffc6a1;
+}
+
+.artworkArrow {
+  position: absolute;
+  right: -1px;
+  top: 53px;
+  transform: rotate(16deg);
+  color: #dca48f;
+}
+
+.heroFooter {
+  color: #e0b8ac;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.signIn {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 44px 0;
+}
+
+.signInContent {
+  width: 100%;
+  max-width: 392px;
+  animation: enter 650ms 100ms ease-out both;
+}
+
+.signInEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 18px;
+  color: var(--sign-in-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+.signInEyebrow::before {
+  width: 22px;
+  height: 2px;
+  background: currentColor;
+  content: '';
+}
+
+.signIn h1 {
+  font-size: clamp(34px, 3vw, 44px);
+  font-weight: 650;
+  letter-spacing: -1.8px;
+  line-height: 1.15;
+}
+
+.description {
+  max-width: 320px;
+  margin-top: 15px;
+  color: var(--sign-in-muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.signInAction {
+  margin-top: 34px;
+}
+
+.feedback {
+  --destructive: 4 65% 42%;
+  margin-top: 20px;
+  border: 1px solid var(--sign-in-border);
+  border-radius: 10px;
+  padding: 14px 12px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+:global(.dark) .feedback {
+  --destructive: 8 85% 75%;
+}
+
+.accessNote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 18px;
+  color: var(--sign-in-muted);
+  font-size: 11px;
+}
+
+.help {
+  margin-top: 38px;
+  border-top: 1px solid var(--sign-in-border);
+  padding-top: 24px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.help p {
+  margin-bottom: 3px;
+  font-weight: 600;
+}
+
+.help span {
+  color: var(--sign-in-muted);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 24px;
+  color: var(--sign-in-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes dot {
+  0%,
+  65%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.6;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding-inline: 28px;
+  }
+  .header {
+    padding-bottom: 20px;
+  }
+  .main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero {
+    display: none;
+  }
+  .signIn {
+    padding-block: 64px 80px;
+  }
+  .signInContent {
+    max-width: 400px;
+  }
+  .signIn h1 {
+    font-size: 40px;
+  }
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: 24px 24px 20px;
+  }
+  .brandMark {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+  .brand {
+    gap: 9px;
+  }
+  .wordmark {
+    gap: 11px;
+    font-size: 25px;
+  }
+  .brandLabel {
+    padding-left: 11px;
+    font-size: 9px;
+  }
+  .workspaceLabel {
+    display: none;
+  }
+  .signIn {
+    padding-block: 56px 68px;
+  }
+  .signIn h1 {
+    font-size: 36px;
+  }
+  .footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}

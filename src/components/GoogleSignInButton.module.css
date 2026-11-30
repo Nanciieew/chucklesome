@@ -1,0 +1,72 @@
+.button {
+  display: grid;
+  width: 100%;
+  min-height: 56px;
+  grid-template-columns: 20px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #d6d3ca;
+  border-radius: 11px;
+  padding: 15px 19px;
+  background: #fffefa;
+  color: #34332e;
+  box-shadow: 0 2px 3px #29282304;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #a87265;
+  box-shadow: 0 5px 14px #5f2b1d0b;
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--sign-in-accent, #8f352f);
+  outline-offset: 4px;
+}
+
+.button:disabled {
+  background: #f1efe8;
+  cursor: wait;
+}
+
+.arrow {
+  justify-self: end;
+  color: #8d877c;
+  transition: transform 180ms ease;
+}
+
+.button:hover .arrow {
+  transform: translateX(2px);
+}
+
+.spinner {
+  justify-self: end;
+  color: #8f352f;
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 360px) {
+  .button {
+    gap: 8px;
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+}
