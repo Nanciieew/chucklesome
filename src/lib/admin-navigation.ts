@@ -47,14 +47,14 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
   },
   {
     id: 'content',
-    label: 'Content',
-    description: 'Upload, organize, inspect, and maintain images and captions.',
+    label: 'Images',
+    description: 'Upload, organize, inspect, and maintain images.',
     sections: [
       {
         pages: [
           page(
             'images',
-            'Images',
+            'All Images',
             '/images',
             'Browse images and open one to inspect its details and captions.',
             [
@@ -69,7 +69,7 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
             'common-use-upload',
             'Upload Images',
             '/common-use/upload',
-            'Add images from local files or URLs, then review them in Images.',
+            'Add images from local files or URLs, then review them in All Images.',
             ['images', 'image-categories']
           ),
           page(
@@ -78,14 +78,6 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
             '/image-categories',
             'Organize the categories used to classify images.',
             ['images', 'common-use-upload']
-          ),
-          page(
-            'captions',
-            'Captions',
-            '/captions',
-            'Browse saved captions and open a caption to inspect its source image and generation details.',
-            ['images', 'caption-requests', 'reported-captions', 'insights'],
-            ['user captions']
           ),
           page(
             'external-image-replacement-jobs',
@@ -100,11 +92,20 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
   },
   {
     id: 'caption-generation',
-    label: 'Caption Generation',
-    description: 'Follow generation progress and investigate its outputs.',
+    label: 'Captions',
+    description:
+      'Manage saved captions, follow generation progress, and investigate its outputs.',
     sections: [
       {
         pages: [
+          page(
+            'captions',
+            'Caption Management',
+            '/captions',
+            'Browse saved captions and open a caption to inspect its source image and generation details.',
+            ['images', 'caption-requests', 'reported-captions', 'insights'],
+            ['user captions']
+          ),
           page(
             'caption-jobs',
             'Caption Jobs',
@@ -154,7 +155,7 @@ export const ADMIN_NAVIGATION: AdminNavGroup[] = [
         pages: [
           page(
             'studies',
-            'Studies',
+            'All Studies',
             '/studies',
             'Manage existing studies and their captions, visibility, and public study links.',
             [

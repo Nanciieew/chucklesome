@@ -43,7 +43,7 @@ type ImagesClientProps = {
 export default function ImagesClient({
   source,
   profileId,
-  title = "Images",
+  title = "All Images",
   subtitle = "Browse common-use and user-uploaded images.",
 }: ImagesClientProps) {
   const router = useRouter();

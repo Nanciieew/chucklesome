@@ -14,7 +14,13 @@ export function createOverviewPreview(
   state: 'populated' | 'empty' | 'error' = 'populated',
   now = new Date()
 ): OverviewDashboardData {
-  const period = getOverviewPeriod(timeZone, now)
+  const period = getOverviewPeriod(
+    timeZone,
+    now,
+    new Date(now.getTime() - 14 * 86400_000).toISOString()
+  )
+  const previousDays = period.days.slice(0, 7)
+  const currentDays = period.days.slice(7, 14)
   const ok = <T>(data: T): OverviewResult<T> => ({ data, error: null })
   const sources: OverviewSources = {
     profiles: ok([]),
@@ -56,10 +62,7 @@ export function createOverviewPreview(
     priorImages = [20, 26, 28, 31, 27, 39, 35]
   const captionCounts = [124, 182, 159, 245, 214, 307, 268],
     priorCaptions = [112, 145, 153, 174, 162, 221, 195]
-  for (const [week, days] of [
-    period.previousDays,
-    period.currentDays,
-  ].entries()) {
+  for (const [week, days] of [previousDays, currentDays].entries()) {
     for (const [index, day] of days.entries()) {
       const date = stamp(day)
       for (const [key, counts] of [
@@ -123,31 +126,31 @@ export function createOverviewPreview(
     {
       id: 501,
       slug: 'Campus comedy · Round 4',
-      created_datetime_utc: period.currentStart,
-      start_datetime_utc: period.previousStart,
+      created_datetime_utc: stamp(currentDays[0]),
+      start_datetime_utc: stamp(previousDays[0]),
       end_datetime_utc: tomorrow,
       is_private: false,
     },
     {
       id: 502,
       slug: 'Caption comparison · November',
-      created_datetime_utc: period.currentStart,
-      start_datetime_utc: period.previousStart,
+      created_datetime_utc: stamp(currentDays[0]),
+      start_datetime_utc: stamp(previousDays[0]),
       end_datetime_utc: null,
       is_private: false,
     },
     {
       id: 503,
       slug: 'Workplace humor pilot',
-      created_datetime_utc: period.currentStart,
-      start_datetime_utc: period.previousStart,
+      created_datetime_utc: stamp(currentDays[0]),
+      start_datetime_utc: stamp(previousDays[0]),
       end_datetime_utc: tomorrow,
       is_private: false,
     },
     {
       id: 504,
       slug: 'Weekend caption study',
-      created_datetime_utc: period.currentStart,
+      created_datetime_utc: stamp(currentDays[0]),
       start_datetime_utc: tomorrow,
       end_datetime_utc: null,
       is_private: false,
@@ -155,7 +158,7 @@ export function createOverviewPreview(
     {
       id: 505,
       slug: 'Flavor exploration draft',
-      created_datetime_utc: period.currentStart,
+      created_datetime_utc: stamp(currentDays[0]),
       start_datetime_utc: null,
       end_datetime_utc: null,
       is_private: true,
@@ -163,9 +166,9 @@ export function createOverviewPreview(
     {
       id: 506,
       slug: 'October baseline',
-      created_datetime_utc: period.previousStart,
-      start_datetime_utc: period.previousStart,
-      end_datetime_utc: period.currentStart,
+      created_datetime_utc: stamp(previousDays[0]),
+      start_datetime_utc: stamp(previousDays[0]),
+      end_datetime_utc: stamp(currentDays[0]),
       is_private: false,
     },
   ])

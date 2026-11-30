@@ -26,7 +26,6 @@ type Page<T> = {
 type Table = keyof Database['public']['Tables']
 type Client = SupabaseClient<Database>
 const PAGE_SIZE = 500
-const MAX_ROWS = 100_000
 
 /** Never mistake Supabase's row cap or a failed page for a complete dataset. */
 export async function readOverviewPages<T>(
@@ -42,13 +41,9 @@ export async function readOverviewPages<T>(
     if (expected !== null && result.count !== expected)
       throw new Error('The dataset changed while the summary was loading.')
     if (expected === null) expected = result.count
-    if (expected > MAX_ROWS)
-      throw new Error('The summary exceeds the supported data volume.')
     if (!result.data.length && rows.length < expected)
       throw new Error('The summary query ended before all rows were returned.')
     rows.push(...result.data)
-    if (rows.length > MAX_ROWS)
-      throw new Error('The summary exceeds the supported data volume.')
   } while (rows.length < expected)
   return rows
 }
@@ -69,15 +64,10 @@ function rows<T>(
   client: Client,
   table: Table,
   columns: string,
-  start?: string,
-  end?: string,
-  timestamp = 'created_datetime_utc',
   order = ['id']
 ) {
   return readOverviewPages<T>((offset, limit) => {
     let query = client.from(table).select(columns, { count: 'exact' })
-    if (start) query = query.gte(timestamp, start)
-    if (end) query = query.lt(timestamp, end)
     for (const column of order) query = query.order(column, { ascending: true })
     return query
       .range(offset, offset + limit - 1)
@@ -119,7 +109,6 @@ export async function loadOverviewDashboard(
     .single()
   if (profileError || profile?.is_superadmin !== true)
     throw new Error('Superadmin access is required to view the overview.')
-  const { previousStart, currentStart, end } = period
   const [
     profiles,
     images,
@@ -137,67 +126,37 @@ export async function loadOverviewDashboard(
     screenshotsTotal,
   ] = await Promise.all([
     safe('new users', () =>
-      rows<OverviewTimestamp>(
-        client,
-        'profiles',
-        'id,created_datetime_utc',
-        previousStart,
-        end
-      )
+      rows<OverviewTimestamp>(client, 'profiles', 'id,created_datetime_utc')
     ),
     safe('new images', () =>
-      rows<OverviewTimestamp>(
-        client,
-        'images',
-        'id,created_datetime_utc',
-        previousStart,
-        end
-      )
+      rows<OverviewTimestamp>(client, 'images', 'id,created_datetime_utc')
     ),
     safe('new captions', () =>
-      rows<OverviewTimestamp>(
-        client,
-        'captions',
-        'id,created_datetime_utc',
-        previousStart,
-        end
-      )
+      rows<OverviewTimestamp>(client, 'captions', 'id,created_datetime_utc')
     ),
     safe('caption requests', () =>
       rows<OverviewActivity>(
         client,
         'caption_requests',
-        'id,created_datetime_utc,profile_id',
-        previousStart,
-        end
+        'id,created_datetime_utc,profile_id'
       )
     ),
     safe('caption votes', () =>
       rows<OverviewVote>(
         client,
         'caption_votes',
-        'id,created_datetime_utc,profile_id,caption_id,vote_value',
-        previousStart,
-        end
+        'id,created_datetime_utc,profile_id,caption_id,vote_value'
       )
     ),
     safe('shares', () =>
       rows<OverviewShare>(
         client,
         'shares',
-        'id,created_datetime_utc,profile_id,caption_id',
-        previousStart,
-        end
+        'id,created_datetime_utc,profile_id,caption_id'
       )
     ),
     safe('screenshots', () =>
-      rows<OverviewTimestamp>(
-        client,
-        'screenshots',
-        'id,created_datetime_utc',
-        currentStart,
-        end
-      )
+      rows<OverviewTimestamp>(client, 'screenshots', 'id,created_datetime_utc')
     ),
     safe('studies', () =>
       rows<OverviewStudy>(
@@ -211,9 +170,6 @@ export async function loadOverviewDashboard(
         client,
         'study_participations',
         'profile_id,study_id,started_at',
-        currentStart,
-        end,
-        'started_at',
         ['study_id', 'profile_id']
       )
     ),
@@ -221,9 +177,7 @@ export async function loadOverviewDashboard(
       rows<OverviewStudyVote>(
         client,
         'study_caption_vote_events',
-        'id,created_datetime_utc,mapping:study_caption_mappings!study_caption_vote_events_study_caption_mapping_id_fkey(study_id)',
-        currentStart,
-        end
+        'id,created_datetime_utc,mapping:study_caption_mappings!study_caption_vote_events_study_caption_mapping_id_fkey(study_id)'
       )
     ),
     safe('total users', () => count(client, 'profiles')),

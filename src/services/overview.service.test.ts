@@ -17,7 +17,20 @@ describe('overview query pagination', () => {
       0, 200, 400, 600, 800, 1000, 1200,
     ])
   })
-  it('rejects truncated, failed, changing, and oversized datasets', async () => {
+  it('does not cap historical datasets at 100,000 records', async () => {
+    const count = 100_001
+    const result = await readOverviewPages(async (offset, limit) => ({
+      data: Array.from(
+        { length: Math.min(limit, count - offset) },
+        (_, index) => ({ id: offset + index })
+      ),
+      count,
+      error: null,
+    }))
+    expect(result).toHaveLength(count)
+    expect(result.at(-1)?.id).toBe(100_000)
+  })
+  it('rejects truncated, failed, and changing datasets', async () => {
     await expect(
       readOverviewPages(async () => ({ data: [], count: 1205, error: null }))
     ).rejects.toThrow('before all rows')
@@ -28,9 +41,6 @@ describe('overview query pagination', () => {
         error: { message: 'Permission denied' },
       }))
     ).rejects.toThrow('Permission denied')
-    await expect(
-      readOverviewPages(async () => ({ data: [], count: 100001, error: null }))
-    ).rejects.toThrow('data volume')
     const load = vi
       .fn()
       .mockResolvedValueOnce({ data: [{ id: 1 }], count: 2, error: null })
@@ -123,25 +133,21 @@ describe('JWT-scoped overview reads', () => {
       },
     ])
   })
-  it('uses closed comparison windows, stable pagination order, and only the supplied user client', async () => {
+  it('reads the full history with stable pagination and only the supplied user client', async () => {
     const mock = client()
     const result = await loadOverviewDashboard(
       mock.value,
       'America/New_York',
       new Date('2026-11-03T12:00:00Z')
     )
-    expect(result.growth.data?.metrics.users.current).toBe(0)
+    expect(result.growth.data?.metrics.users).toBe(0)
     const recent = mock.calls.find((call) => call.table === 'caption_requests')!
-    expect(recent.filters).toContainEqual([
-      'gte',
-      'created_datetime_utc',
-      '2026-10-20T04:00:00.000Z',
-    ])
-    expect(recent.filters).toContainEqual([
-      'lt',
-      'created_datetime_utc',
-      '2026-11-03T05:00:00.000Z',
-    ])
+    expect(recent.filters).toEqual([])
+    for (const call of mock.calls.filter(
+      (call) => call.select !== 'is_superadmin'
+    )) {
+      expect(call.filters).toEqual([])
+    }
     expect(recent.order).toEqual(['id'])
     expect(
       mock.calls.find((call) => call.table === 'study_participations')?.order

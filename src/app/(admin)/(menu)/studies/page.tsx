@@ -341,7 +341,7 @@ export default function StudiesPage() {
     <div className="page-shell">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="page-header">
-          <h1 className="page-title">Studies</h1>
+          <h1 className="page-title">All Studies</h1>
           <p className="page-subtitle">
             Manage study windows and caption assignments.
           </p>

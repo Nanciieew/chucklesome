@@ -4,17 +4,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import {
   Activity,
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
   BarChart3,
-  CalendarDays,
   Camera,
   CheckCircle2,
   FileText,
   FlaskConical,
   Images,
-  RefreshCw,
   Share2,
   Users,
   AlertCircle,
@@ -40,11 +36,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { useTimeZone } from '@/components/TimeZoneContext'
 import { fetchOverviewDashboard } from '@/app/actions/overview-dashboard'
-import { getOverviewPeriod } from '@/lib/overview'
 import { cn } from '@/lib/utils'
 import type {
   GrowthMetric,
-  OverviewComparison,
   OverviewDashboardData,
   OverviewResult,
   StudyStatus,
@@ -58,6 +52,7 @@ const day = (value: string) =>
   new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
+    year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(`${value}T12:00:00Z`))
 const compact = (value: number) =>
@@ -70,19 +65,16 @@ const GROWTH = {
     label: 'New users',
     icon: Users,
     href: '/users',
-    previous: 'previousUsers',
   },
   images: {
     label: 'New images',
     icon: Images,
     href: '/images',
-    previous: 'previousImages',
   },
   captions: {
     label: 'New captions',
     icon: FileText,
     href: '/captions',
-    previous: 'previousCaptions',
   },
 } as const
 const statusStyle: Record<StudyStatus, string> = {
@@ -92,34 +84,6 @@ const statusStyle: Record<StudyStatus, string> = {
   Private: 'bg-violet-500/10 text-violet-700 dark:text-violet-400',
 }
 
-function Comparison({ value }: { value: OverviewComparison }) {
-  const up = value.current > value.previous
-  const down = value.current < value.previous
-  const Icon = down ? ArrowDownRight : ArrowUpRight
-  return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <span
-        className={cn(
-          'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium',
-          up
-            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-            : down
-              ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400'
-              : 'bg-muted text-muted-foreground'
-        )}
-      >
-        {(up || down) && <Icon className="h-3 w-3" aria-hidden="true" />}
-        {value.percent === null
-          ? 'New activity'
-          : `${number(Math.abs(value.percent))}%${down ? ' decrease' : up ? ' increase' : ' change'}`}
-      </span>
-      <span className="text-muted-foreground">
-        vs {number(value.previous)} last week
-      </span>
-    </div>
-  )
-}
-
 function Metric({
   label,
   value,
@@ -127,6 +91,7 @@ function Metric({
   href,
   children,
   accent = false,
+  showArrow = false,
 }: {
   label: string
   value: number | string | null
@@ -134,6 +99,7 @@ function Metric({
   href?: string
   children?: ReactNode
   accent?: boolean
+  showArrow?: boolean
 }) {
   const content = (
     <>
@@ -154,10 +120,19 @@ function Metric({
             : value}
       </div>
       {children}
+      {showArrow && href && (
+        <span className="absolute bottom-4 right-4">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary transition-colors group-hover:bg-primary/20">
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">View {label.toLowerCase()}</span>
+          </span>
+        </span>
+      )}
     </>
   )
   const classes = cn(
-    'block min-w-0 rounded-xl border p-4 transition-colors',
+    'group block min-w-0 rounded-xl border p-4 transition-colors',
+    showArrow && 'relative pb-16',
     accent
       ? 'border-primary/20 bg-primary/5'
       : 'border-border/70 bg-background/70',
@@ -273,13 +248,11 @@ function SectionState<T>({
 }
 
 function ChartLegend({
-  active = 'This week',
+  active,
   color = 'bg-primary',
-  previous = true,
 }: {
-  active?: string
+  active: string
   color?: string
-  previous?: boolean
 }) {
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -287,12 +260,6 @@ function ChartLegend({
         <span className={cn('h-2 w-2 rounded-full', color)} />
         {active}
       </span>
-      {previous && (
-        <span className="inline-flex items-center gap-2">
-          <span className="w-4 border-t-2 border-dashed border-slate-400" />
-          Previous week
-        </span>
-      )}
     </div>
   )
 }
@@ -338,8 +305,6 @@ export default function OverviewDashboard({
       alive = false
     }
   }, [timeZone, refresh, preview])
-  const period = data?.period ?? getOverviewPeriod(timeZone)
-  const range = `${day(period.currentDays[0])} – ${day(period.currentDays[6])}`
   const totals = [
     { key: 'users', label: 'Total users', icon: Users, href: '/users' },
     {
@@ -367,49 +332,9 @@ export default function OverviewDashboard({
       className="min-w-0 space-y-6"
       style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
     >
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-widest text-primary">
-            Workspace pulse
-          </p>
-          <h1 className="page-title">Overview</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Growth, engagement, and research at a glance.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm">
-            <CalendarDays
-              className="h-4 w-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-            {range}
-          </span>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Refresh overview"
-            title="Refresh overview"
-            disabled={loading || !!preview}
-            onClick={retry}
-          >
-            <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
-          </Button>
-        </div>
+      <header>
+        <h1 className="page-title">Overview</h1>
       </header>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          Last 7 complete days · compared with the previous 7 ·{' '}
-          {period.timeZone}
-        </span>
-        {data && (
-          <span>
-            {preview
-              ? 'Illustrative sample data'
-              : `Updated ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: period.timeZone }).format(new Date(data.generatedAt))}`}
-          </span>
-        )}
-      </div>
       {error ? (
         <div
           role="alert"
@@ -434,14 +359,13 @@ export default function OverviewDashboard({
                 value={loading ? '…' : (data?.totals[total.key].data ?? null)}
                 icon={total.icon}
                 href={href(total.href)}
+                showArrow
               >
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {loading
-                    ? 'Loading…'
-                    : data?.totals[total.key].error
-                      ? 'Unavailable · refresh to retry'
-                      : 'All time'}
-                </p>
+                {data?.totals[total.key].error && (
+                  <span className="mt-2 block text-xs text-muted-foreground">
+                    Unavailable
+                  </span>
+                )}
               </Metric>
             ))}
           </div>
@@ -450,10 +374,10 @@ export default function OverviewDashboard({
             className="flex flex-wrap gap-2 border-b border-border/60 pb-4"
           >
             {[
-              ['growth', 'Weekly growth', TrendingUp],
+              ['growth', 'Growth', TrendingUp],
               ['active-users', 'Active users', Activity],
-              ['study-progress', 'Study progress', FlaskConical],
               ['caption-performance', 'Caption performance', BarChart3],
+              ['study-progress', 'Study progress', FlaskConical],
             ].map(([id, label, Icon]) => {
               const SectionIcon = Icon as LucideIcon
               return (
@@ -474,8 +398,8 @@ export default function OverviewDashboard({
 
           <Panel
             id="growth"
-            title="Weekly growth"
-            description="New people and content, with a like-for-like weekly comparison."
+            title="Growth"
+            description="New people and content across the full history."
             icon={TrendingUp}
             href={href('/insights')}
           >
@@ -487,13 +411,11 @@ export default function OverviewDashboard({
                       <Metric
                         key={key}
                         label={GROWTH[key].label}
-                        value={growth.metrics[key].current}
+                        value={growth.metrics[key]}
                         icon={GROWTH[key].icon}
                         href={href(GROWTH[key].href)}
                         accent={metric === key}
-                      >
-                        <Comparison value={growth.metrics[key]} />
-                      </Metric>
+                      />
                     ))}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -519,20 +441,16 @@ export default function OverviewDashboard({
                         </button>
                       ))}
                     </div>
-                    <ChartLegend />
+                    <ChartLegend active={GROWTH[metric].label} />
                   </div>
-                  {growth.daily.every(
-                    (point) =>
-                      point[metric] === 0 &&
-                      point[GROWTH[metric].previous] === 0
-                  ) ? (
+                  {growth.daily.every((point) => point[metric] === 0) ? (
                     <Empty>
-                      No {GROWTH[metric].label.toLowerCase()} were recorded in
-                      either week.
+                      No {GROWTH[metric].label.toLowerCase()} have been
+                      recorded.
                     </Empty>
                   ) : (
                     <figure
-                      aria-label={`${GROWTH[metric].label} per day compared with the previous week`}
+                      aria-label={`${GROWTH[metric].label} per day across the full history`}
                     >
                       <ChartContainer
                         className="h-60 w-full aspect-auto"
@@ -540,10 +458,6 @@ export default function OverviewDashboard({
                           [metric]: {
                             label: GROWTH[metric].label,
                             color: 'hsl(var(--primary))',
-                          },
-                          [GROWTH[metric].previous]: {
-                            label: 'Previous week',
-                            color: '#94a3b8',
                           },
                         }}
                       >
@@ -579,20 +493,10 @@ export default function OverviewDashboard({
                           />
                           <Line
                             type="monotone"
-                            dataKey={GROWTH[metric].previous}
-                            stroke="#94a3b8"
-                            strokeWidth={2}
-                            strokeDasharray="5 5"
-                            dot={false}
-                            isAnimationActive
-                            animationDuration={650}
-                          />
-                          <Line
-                            type="monotone"
                             dataKey={metric}
                             stroke="hsl(var(--primary))"
                             strokeWidth={3}
-                            dot={{ r: 3 }}
+                            dot={growth.daily.length <= 31 ? { r: 3 } : false}
                             activeDot={{ r: 5 }}
                             isAnimationActive
                             animationDuration={650}
@@ -600,8 +504,7 @@ export default function OverviewDashboard({
                         </LineChart>
                       </ChartContainer>
                       <figcaption className="mt-2 text-xs text-muted-foreground">
-                        Previous-week values align by weekday. Counts include
-                        all newly saved records.
+                        Daily counts include all saved records through today.
                       </figcaption>
                     </figure>
                   )}
@@ -623,13 +526,11 @@ export default function OverviewDashboard({
                   <>
                     <div className="grid gap-3 sm:grid-cols-3">
                       <Metric
-                        label="Weekly active"
-                        value={activity.weekly.current}
+                        label="Active people"
+                        value={activity.total}
                         icon={Users}
                         accent
-                      >
-                        <Comparison value={activity.weekly} />
-                      </Metric>
+                      />
                       <Metric
                         label="Daily average"
                         value={activity.dailyAverage}
@@ -639,22 +540,21 @@ export default function OverviewDashboard({
                         </p>
                       </Metric>
                       <Metric
-                        label="Active both weeks"
+                        label="Returning people"
                         value={activity.returning}
                       >
                         <p className="mt-2 text-xs text-muted-foreground">
-                          Present in both periods
+                          Active on more than one day
                         </p>
                       </Metric>
                     </div>
                     <ChartLegend
                       active="Daily active people"
                       color="bg-cyan-600"
-                      previous={false}
                     />
-                    {activity.weekly.current === 0 ? (
+                    {activity.total === 0 ? (
                       <Empty>
-                        No identifiable user activity was recorded this week.
+                        No identifiable user activity has been recorded.
                       </Empty>
                     ) : (
                       <ChartContainer
@@ -724,16 +624,16 @@ export default function OverviewDashboard({
                             <div
                               className="h-full rounded-full bg-cyan-600 transition-[width] duration-700"
                               style={{
-                                width: `${activity.weekly.current ? (item.users / activity.weekly.current) * 100 : 0}%`,
+                                width: `${activity.total ? (item.users / activity.total) * 100 : 0}%`,
                               }}
                             />
                           </div>
                         </div>
                       ))}
                       <p className="text-xs leading-relaxed text-muted-foreground">
-                        Each person is counted once per day or week. Activity
-                        categories can overlap; API requests without a user are
-                        excluded.
+                        Each person is counted once per day or across the full
+                        history. Activity categories can overlap; API requests
+                        without a user are excluded.
                       </p>
                     </div>
                   </>
@@ -742,126 +642,232 @@ export default function OverviewDashboard({
             </Panel>
 
             <Panel
-              id="study-progress"
-              title="Study progress"
-              description="Study status now, with participation and votes during the week."
-              icon={FlaskConical}
-              href={href('/studies')}
+              id="caption-performance"
+              title="Caption performance"
+              description="Audience feedback and sharing, backed by the number of votes."
+              icon={BarChart3}
+              href={href('/insights')}
             >
-              <SectionState result={data?.studies} retry={retry}>
-                {(studies) => (
+              <SectionState result={data?.performance} retry={retry}>
+                {(performance) => (
                   <>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3">
                       <Metric
-                        label="Open studies"
-                        value={studies.open}
-                        icon={FlaskConical}
+                        label="Positive-vote rate"
+                        value={percent(performance.approval)}
+                        icon={TrendingUp}
                         accent
-                      />
+                      >
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {number(performance.positive)} positive /{' '}
+                          {number(performance.positive + performance.negative)}{' '}
+                          scored votes
+                        </p>
+                      </Metric>
                       <Metric
-                        label="Participants"
-                        value={studies.participants}
-                        icon={Users}
-                      />
-                      <Metric
-                        label="Study votes"
-                        value={studies.votes}
+                        label="Scored votes"
+                        value={performance.positive + performance.negative}
                         icon={CheckCircle2}
+                      >
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Positive and negative votes
+                        </p>
+                      </Metric>
+                      <Metric
+                        label="Shares"
+                        value={performance.shares}
+                        icon={Share2}
+                        href={href('/insights/sharing')}
+                      />
+                      <Metric
+                        label="Screenshots"
+                        value={performance.screenshots}
+                        icon={Camera}
+                        href={href('/insights/sharing')}
                       />
                     </div>
-                    <div className="flex flex-wrap gap-2 text-xs">
-                      {[
-                        ['Open', studies.open],
-                        ['Scheduled', studies.scheduled],
-                        ['Ended', studies.ended],
-                        ['Private', studies.private],
-                      ].map(([status, count]) => (
-                        <span
-                          key={status as string}
-                          className={cn(
-                            'rounded-full px-2.5 py-1 font-medium',
-                            statusStyle[status as StudyStatus]
-                          )}
-                        >
-                          {status} · {count}
-                        </span>
-                      ))}
-                    </div>
-                    {studies.rows.length === 0 ? (
+                    {performance.positive + performance.negative === 0 ? (
                       <Empty>
-                        No studies are available yet. Create a study to begin
-                        tracking participation.
+                        No positive or negative caption votes have been
+                        recorded. Shares and screenshots are shown separately
+                        above.
                       </Empty>
                     ) : (
-                      <div className="overflow-x-auto rounded-xl border">
-                        <table className="w-full min-w-[450px] text-left text-xs">
-                          <caption className="sr-only">
-                            Recent studies, with open studies first.
-                            Participants and votes are for the displayed week.
-                          </caption>
-                          <thead className="bg-muted/60 text-muted-foreground">
-                            <tr>
-                              {['Id', 'Study', 'Status', 'People', 'Votes'].map(
-                                (label) => (
+                      <>
+                        <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-2">
+                            <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                            Positive votes
+                          </span>
+                          <span className="inline-flex items-center gap-2">
+                            <span className="h-2 w-2 rounded-full bg-rose-500" />
+                            Negative votes
+                          </span>
+                        </div>
+                        <ChartContainer
+                          className="h-48 w-full aspect-auto"
+                          config={{
+                            positive: {
+                              label: 'Positive votes',
+                              color: '#059669',
+                            },
+                            negative: {
+                              label: 'Negative votes',
+                              color: '#f43f5e',
+                            },
+                          }}
+                          aria-label="Positive and negative caption votes per day"
+                        >
+                          <BarChart
+                            accessibilityLayer
+                            data={performance.daily}
+                            margin={{ top: 6, right: 12, left: -15, bottom: 0 }}
+                          >
+                            <CartesianGrid
+                              vertical={false}
+                              strokeDasharray="3 3"
+                            />
+                            <XAxis
+                              dataKey="date"
+                              tickFormatter={day}
+                              axisLine={false}
+                              tickLine={false}
+                              minTickGap={15}
+                            />
+                            <YAxis
+                              allowDecimals={false}
+                              tickFormatter={compact}
+                              axisLine={false}
+                              tickLine={false}
+                            />
+                            <ChartTooltip
+                              content={
+                                <ChartTooltipContent
+                                  labelFormatter={(label) => day(String(label))}
+                                />
+                              }
+                            />
+                            <Bar
+                              dataKey="positive"
+                              stackId="votes"
+                              fill="#059669"
+                              isAnimationActive
+                              animationDuration={650}
+                              maxBarSize={42}
+                            />
+                            <Bar
+                              dataKey="negative"
+                              stackId="votes"
+                              fill="#f43f5e"
+                              radius={[4, 4, 0, 0]}
+                              isAnimationActive
+                              animationDuration={650}
+                              maxBarSize={42}
+                            />
+                          </BarChart>
+                        </ChartContainer>
+                        <div>
+                          <h3 className="text-sm font-semibold">
+                            Leading captions
+                          </h3>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Ranked by positive votes, then total scored votes.
+                            Rates include their sample size.
+                          </p>
+                        </div>
+                        {performance.detailsUnavailable && (
+                          <p
+                            role="status"
+                            className="text-xs text-amber-700 dark:text-amber-400"
+                          >
+                            Caption text is unavailable. Vote totals and caption
+                            links are still shown.
+                          </p>
+                        )}
+                        <div className="overflow-x-auto rounded-xl border">
+                          <table className="w-full min-w-[680px] text-left text-sm">
+                            <caption className="sr-only">
+                              Top five captions ranked by positive votes across
+                              the full history.
+                            </caption>
+                            <thead className="bg-muted/60 text-xs text-muted-foreground">
+                              <tr>
+                                {[
+                                  'Id',
+                                  'Caption',
+                                  'Positive',
+                                  'Total votes',
+                                  'Positive rate',
+                                  'Shares',
+                                ].map((label) => (
                                   <th
                                     key={label}
                                     scope="col"
-                                    className="px-3 py-3 font-medium"
+                                    className="px-4 py-3 font-medium"
                                   >
                                     {label}
                                   </th>
-                                )
-                              )}
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y">
-                            {studies.rows.map((study) => (
-                              <tr
-                                key={study.id}
-                                className="transition-colors hover:bg-muted/40"
-                              >
-                                <td className="px-3 py-3 font-mono">
-                                  <Link
-                                    href={href(`/study/${study.id}`)}
-                                    className="text-primary underline-offset-4 hover:underline"
-                                  >
-                                    {study.id}
-                                  </Link>
-                                </td>
-                                <td className="max-w-52 px-3 py-3">
-                                  <Link
-                                    href={href(`/study/${study.id}`)}
-                                    className="line-clamp-2 font-medium text-foreground hover:text-primary"
-                                  >
-                                    {study.name}
-                                  </Link>
-                                </td>
-                                <td className="px-3 py-3">
-                                  <span
-                                    className={cn(
-                                      'inline-block rounded-full px-2 py-1 font-medium',
-                                      statusStyle[study.status]
-                                    )}
-                                  >
-                                    {study.status}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-3 tabular-nums">
-                                  {number(study.participants)}
-                                </td>
-                                <td className="px-3 py-3 tabular-nums">
-                                  {number(study.votes)}
-                                </td>
+                                ))}
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                            </thead>
+                            <tbody className="divide-y">
+                              {performance.captions.map((caption) => (
+                                <tr
+                                  key={caption.id}
+                                  className="transition-colors hover:bg-muted/40"
+                                >
+                                  <td className="px-4 py-4 font-mono text-xs">
+                                    <Link
+                                      href={href(`/caption/${caption.id}`)}
+                                      title={caption.id}
+                                      className="text-primary underline-offset-4 hover:underline"
+                                    >
+                                      {caption.id.slice(0, 8)}
+                                      {caption.id.length > 8 ? '…' : ''}
+                                    </Link>
+                                  </td>
+                                  <td className="max-w-lg px-4 py-4">
+                                    <Link
+                                      href={href(`/caption/${caption.id}`)}
+                                      className="line-clamp-2 font-medium hover:text-primary"
+                                    >
+                                      {caption.content ||
+                                        'Caption text unavailable'}
+                                    </Link>
+                                  </td>
+                                  <td className="px-4 py-4 tabular-nums">
+                                    {number(caption.positive)}
+                                  </td>
+                                  <td className="px-4 py-4 tabular-nums">
+                                    {number(caption.total)}
+                                  </td>
+                                  <td className="px-4 py-4">
+                                    <span className="font-medium tabular-nums">
+                                      {percent(caption.approval)}
+                                    </span>
+                                    <div className="mt-1.5 h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                                      <div
+                                        className="h-full rounded-full bg-emerald-600 transition-[width] duration-700"
+                                        style={{
+                                          width: `${caption.approval ?? 0}%`,
+                                        }}
+                                      />
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-4 tabular-nums">
+                                    {number(caption.shares)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
                     )}
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Open public studies appear first, then scheduled, private,
-                      and ended studies. Participants are people who started a
-                      study this week; votes must have a study association.
+                      Uses caption vote records across the full history. Neutral
+                      votes are excluded from the positive-vote rate; an empty
+                      sample has no rate.
                     </p>
                   </>
                 )}
@@ -870,231 +876,126 @@ export default function OverviewDashboard({
           </div>
 
           <Panel
-            id="caption-performance"
-            title="Caption performance"
-            description="Audience feedback and sharing, backed by the number of votes."
-            icon={BarChart3}
-            href={href('/insights')}
+            id="study-progress"
+            title="Study progress"
+            description="Current study status, with participation and votes across the full history."
+            icon={FlaskConical}
+            href={href('/studies')}
           >
-            <SectionState result={data?.performance} retry={retry}>
-              {(performance) => (
+            <SectionState result={data?.studies} retry={retry}>
+              {(studies) => (
                 <>
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <div className="grid gap-3 sm:grid-cols-3">
                     <Metric
-                      label="Positive-vote rate"
-                      value={percent(performance.approval)}
-                      icon={TrendingUp}
+                      label="Open studies"
+                      value={studies.open}
+                      icon={FlaskConical}
                       accent
-                    >
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {number(performance.positive)} positive /{' '}
-                        {number(performance.positive + performance.negative)}{' '}
-                        scored votes
-                      </p>
-                    </Metric>
-                    <Metric
-                      label="Scored votes"
-                      value={performance.positive + performance.negative}
-                      icon={CheckCircle2}
-                    >
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Positive and negative votes
-                      </p>
-                    </Metric>
-                    <Metric
-                      label="Shares"
-                      value={performance.shares}
-                      icon={Share2}
-                      href={href('/insights/sharing')}
                     />
                     <Metric
-                      label="Screenshots"
-                      value={performance.screenshots}
-                      icon={Camera}
-                      href={href('/insights/sharing')}
+                      label="Participants"
+                      value={studies.participants}
+                      icon={Users}
+                    />
+                    <Metric
+                      label="Study votes"
+                      value={studies.votes}
+                      icon={CheckCircle2}
                     />
                   </div>
-                  {performance.positive + performance.negative === 0 ? (
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {[
+                      ['Open', studies.open],
+                      ['Scheduled', studies.scheduled],
+                      ['Ended', studies.ended],
+                      ['Private', studies.private],
+                    ].map(([status, count]) => (
+                      <span
+                        key={status as string}
+                        className={cn(
+                          'rounded-full px-2.5 py-1 font-medium',
+                          statusStyle[status as StudyStatus]
+                        )}
+                      >
+                        {status} · {count}
+                      </span>
+                    ))}
+                  </div>
+                  {studies.rows.length === 0 ? (
                     <Empty>
-                      No positive or negative caption votes were recorded this
-                      week. Shares and screenshots are shown separately above.
+                      No studies are available yet. Create a study to begin
+                      tracking participation.
                     </Empty>
                   ) : (
-                    <>
-                      <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                          Positive votes
-                        </span>
-                        <span className="inline-flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-rose-500" />
-                          Negative votes
-                        </span>
-                      </div>
-                      <ChartContainer
-                        className="h-48 w-full aspect-auto"
-                        config={{
-                          positive: {
-                            label: 'Positive votes',
-                            color: '#059669',
-                          },
-                          negative: {
-                            label: 'Negative votes',
-                            color: '#f43f5e',
-                          },
-                        }}
-                        aria-label="Positive and negative caption votes per day"
-                      >
-                        <BarChart
-                          accessibilityLayer
-                          data={performance.daily}
-                          margin={{ top: 6, right: 12, left: -15, bottom: 0 }}
-                        >
-                          <CartesianGrid
-                            vertical={false}
-                            strokeDasharray="3 3"
-                          />
-                          <XAxis
-                            dataKey="date"
-                            tickFormatter={day}
-                            axisLine={false}
-                            tickLine={false}
-                            minTickGap={15}
-                          />
-                          <YAxis
-                            allowDecimals={false}
-                            tickFormatter={compact}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <ChartTooltip
-                            content={
-                              <ChartTooltipContent
-                                labelFormatter={(label) => day(String(label))}
-                              />
-                            }
-                          />
-                          <Bar
-                            dataKey="positive"
-                            stackId="votes"
-                            fill="#059669"
-                            isAnimationActive
-                            animationDuration={650}
-                            maxBarSize={42}
-                          />
-                          <Bar
-                            dataKey="negative"
-                            stackId="votes"
-                            fill="#f43f5e"
-                            radius={[4, 4, 0, 0]}
-                            isAnimationActive
-                            animationDuration={650}
-                            maxBarSize={42}
-                          />
-                        </BarChart>
-                      </ChartContainer>
-                      <div>
-                        <h3 className="text-sm font-semibold">
-                          Leading captions this week
-                        </h3>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Ranked by positive votes, then total scored votes.
-                          Rates include their sample size.
-                        </p>
-                      </div>
-                      {performance.detailsUnavailable && (
-                        <p
-                          role="status"
-                          className="text-xs text-amber-700 dark:text-amber-400"
-                        >
-                          Caption text is unavailable. Vote totals and caption
-                          links are still shown.
-                        </p>
-                      )}
-                      <div className="overflow-x-auto rounded-xl border">
-                        <table className="w-full min-w-[680px] text-left text-sm">
-                          <caption className="sr-only">
-                            Top five captions ranked by positive votes during
-                            the displayed week.
-                          </caption>
-                          <thead className="bg-muted/60 text-xs text-muted-foreground">
-                            <tr>
-                              {[
-                                'Id',
-                                'Caption',
-                                'Positive',
-                                'Total votes',
-                                'Positive rate',
-                                'Shares',
-                              ].map((label) => (
+                    <div className="overflow-x-auto rounded-xl border">
+                      <table className="w-full min-w-[450px] text-left text-xs">
+                        <caption className="sr-only">
+                          Recent studies, with open studies first. Participants
+                          and votes include the full history.
+                        </caption>
+                        <thead className="bg-muted/60 text-muted-foreground">
+                          <tr>
+                            {['Id', 'Study', 'Status', 'People', 'Votes'].map(
+                              (label) => (
                                 <th
                                   key={label}
                                   scope="col"
-                                  className="px-4 py-3 font-medium"
+                                  className="px-3 py-3 font-medium"
                                 >
                                   {label}
                                 </th>
-                              ))}
+                              )
+                            )}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {studies.rows.map((study) => (
+                            <tr
+                              key={study.id}
+                              className="transition-colors hover:bg-muted/40"
+                            >
+                              <td className="px-3 py-3 font-mono">
+                                <Link
+                                  href={href(`/study/${study.id}`)}
+                                  className="text-primary underline-offset-4 hover:underline"
+                                >
+                                  {study.id}
+                                </Link>
+                              </td>
+                              <td className="max-w-52 px-3 py-3">
+                                <Link
+                                  href={href(`/study/${study.id}`)}
+                                  className="line-clamp-2 font-medium text-foreground hover:text-primary"
+                                >
+                                  {study.name}
+                                </Link>
+                              </td>
+                              <td className="px-3 py-3">
+                                <span
+                                  className={cn(
+                                    'inline-block rounded-full px-2 py-1 font-medium',
+                                    statusStyle[study.status]
+                                  )}
+                                >
+                                  {study.status}
+                                </span>
+                              </td>
+                              <td className="px-3 py-3 tabular-nums">
+                                {number(study.participants)}
+                              </td>
+                              <td className="px-3 py-3 tabular-nums">
+                                {number(study.votes)}
+                              </td>
                             </tr>
-                          </thead>
-                          <tbody className="divide-y">
-                            {performance.captions.map((caption) => (
-                              <tr
-                                key={caption.id}
-                                className="transition-colors hover:bg-muted/40"
-                              >
-                                <td className="px-4 py-4 font-mono text-xs">
-                                  <Link
-                                    href={href(`/caption/${caption.id}`)}
-                                    title={caption.id}
-                                    className="text-primary underline-offset-4 hover:underline"
-                                  >
-                                    {caption.id.slice(0, 8)}
-                                    {caption.id.length > 8 ? '…' : ''}
-                                  </Link>
-                                </td>
-                                <td className="max-w-lg px-4 py-4">
-                                  <Link
-                                    href={href(`/caption/${caption.id}`)}
-                                    className="line-clamp-2 font-medium hover:text-primary"
-                                  >
-                                    {caption.content ||
-                                      'Caption text unavailable'}
-                                  </Link>
-                                </td>
-                                <td className="px-4 py-4 tabular-nums">
-                                  {number(caption.positive)}
-                                </td>
-                                <td className="px-4 py-4 tabular-nums">
-                                  {number(caption.total)}
-                                </td>
-                                <td className="px-4 py-4">
-                                  <span className="font-medium tabular-nums">
-                                    {percent(caption.approval)}
-                                  </span>
-                                  <div className="mt-1.5 h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-                                    <div
-                                      className="h-full rounded-full bg-emerald-600 transition-[width] duration-700"
-                                      style={{
-                                        width: `${caption.approval ?? 0}%`,
-                                      }}
-                                    />
-                                  </div>
-                                </td>
-                                <td className="px-4 py-4 tabular-nums">
-                                  {number(caption.shares)}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   )}
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Uses caption vote records created during the displayed week.
-                    Neutral votes are excluded from the positive-vote rate; an
-                    empty sample has no rate.
+                    Open public studies appear first, then scheduled, private,
+                    and ended studies. Participants are people who started a
+                    study; votes must have a study association.
                   </p>
                 </>
               )}

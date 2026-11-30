@@ -8,11 +8,8 @@ export type OverviewResult<T> =
 export type GrowthMetric = 'users' | 'images' | 'captions'
 export type OverviewPeriod = {
   timeZone: string
-  previousStart: string
-  currentStart: string
   end: string
-  currentDays: string[]
-  previousDays: string[]
+  days: string[]
 }
 export type OverviewTimestamp = {
   id: string | number
@@ -52,15 +49,7 @@ export type OverviewSources = {
   studyVotes: OverviewResult<OverviewStudyVote[]>
   captionDetails: OverviewResult<CaptionSummary[]>
 }
-export type OverviewComparison = {
-  current: number
-  previous: number
-  percent: number | null
-}
-export type GrowthSeriesPoint = { date: string; previousDate: string } & Record<
-  GrowthMetric | `previous${Capitalize<GrowthMetric>}`,
-  number
->
+export type GrowthSeriesPoint = { date: string } & Record<GrowthMetric, number>
 export type StudyStatus = 'Open' | 'Scheduled' | 'Ended' | 'Private'
 export type StudyProgressRow = {
   id: number
@@ -87,14 +76,14 @@ export type OverviewDashboardData = {
     OverviewResult<number>
   >
   growth: OverviewResult<{
-    metrics: Record<GrowthMetric, OverviewComparison>
+    metrics: Record<GrowthMetric, number>
     daily: GrowthSeriesPoint[]
   }>
   activity: OverviewResult<{
-    weekly: OverviewComparison
+    total: number
     dailyAverage: number
     returning: number
-    daily: { date: string; users: number; previous: number }[]
+    daily: { date: string; users: number }[]
     breakdown: { name: string; users: number }[]
   }>
   studies: OverviewResult<{

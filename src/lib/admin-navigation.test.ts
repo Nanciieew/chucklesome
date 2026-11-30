@@ -14,8 +14,8 @@ describe('admin navigation catalog', () => {
   it('retains 45 unique, implemented destinations in the nine agreed groups', () => {
     expect(ADMIN_NAVIGATION.map((group) => group.label)).toEqual([
       'Overview',
-      'Content',
-      'Caption Generation',
+      'Images',
+      'Captions',
       'Studies',
       'Humor & AI Configuration',
       'Communities & Demographics',
@@ -68,10 +68,10 @@ describe('route ownership and breadcrumbs', () => {
     ['/caption-job/job-1', 'caption-jobs', 'caption-generation'],
     ['/caption-request/12', 'caption-requests', 'caption-generation'],
     ['/llm-prompt-chain/21', 'llm-prompt-chains', 'caption-generation'],
-    ['/caption/caption-1', 'captions', 'content'],
+    ['/caption/caption-1', 'captions', 'caption-generation'],
     ['/image/image-1', 'images', 'content'],
     ['/user/user-1/images', 'images', 'content'],
-    ['/user/user-1/captions', 'captions', 'content'],
+    ['/user/user-1/captions', 'captions', 'caption-generation'],
     ['/users/bulk-permissions', 'users-bulk-permissions', 'access'],
     ['/demographics/answers', 'demographics-answers', 'audience'],
     ['/demographics/mappings', 'demographics-mappings', 'audience'],
