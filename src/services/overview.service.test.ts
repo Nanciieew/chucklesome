@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/supabase'
+import type { OverviewDashboardUpdate } from '@/types/overview'
 import { loadOverviewDashboard, readOverviewPages } from './overview.service'
 
 describe('overview query pagination', () => {
@@ -16,6 +17,43 @@ describe('overview query pagination', () => {
     expect(load.mock.calls.map((call) => call[0])).toEqual([
       0, 200, 400, 600, 800, 1000, 1200,
     ])
+  })
+  it('counts once and reads concurrent pages in stable order, even if they finish out of order', async () => {
+    const pending = new Map<number, () => void>()
+    const load = vi.fn(
+      async (offset: number, limit: number, includeCount: boolean) => {
+        if (offset)
+          await new Promise<void>((resolve) => pending.set(offset, resolve))
+        return {
+          data: Array.from(
+            { length: Math.min(limit, 5000 - offset) },
+            (_, index) => offset + index
+          ),
+          count: includeCount ? 5000 : null,
+          error: null,
+        }
+      }
+    )
+    const result = readOverviewPages(load)
+    await vi.waitFor(() => expect(pending.size).toBe(4))
+    expect(load.mock.calls.map(([offset, , count]) => [offset, count])).toEqual(
+      [
+        [0, true],
+        [1000, false],
+        [2000, false],
+        [3000, false],
+        [4000, false],
+      ]
+    )
+    for (const offset of [4000, 2000, 3000, 1000]) pending.get(offset)!()
+    expect(await result).toEqual(Array.from({ length: 5000 }, (_, i) => i))
+  })
+  it('does not start requests for an already cancelled page load', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const load = vi.fn()
+    await expect(readOverviewPages(load, controller.signal)).rejects.toThrow()
+    expect(load).not.toHaveBeenCalled()
   })
   it('does not cap historical datasets at 100,000 records', async () => {
     const count = 100_001
@@ -59,7 +97,8 @@ describe('overview query pagination', () => {
 
 function client(
   superadmin = true,
-  user: { id: string } | null = { id: 'acting-user' }
+  user: { id: string } | null = { id: 'acting-user' },
+  waitForVotes?: Promise<void>
 ) {
   const calls: {
     table: string
@@ -99,7 +138,10 @@ function client(
         data: { is_superadmin: superadmin },
         error: null,
       })),
-      abortSignal: vi.fn(async () => ({ data: [], count: 0, error: null })),
+      abortSignal: vi.fn(async () => {
+        if (table === 'caption_votes') await waitForVotes
+        return { data: [], count: 0, error: null }
+      }),
     }
     return query
   })
@@ -132,6 +174,42 @@ describe('JWT-scoped overview reads', () => {
         head: undefined,
       },
     ])
+  })
+  it('publishes totals, growth, and study results while a slow vote table is still loading', async () => {
+    let release!: () => void
+    const waitForVotes = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const mock = client(true, { id: 'acting-user' }, waitForVotes)
+    const updates: OverviewDashboardUpdate[] = []
+    let completed = false
+    const result = loadOverviewDashboard(
+      mock.value,
+      'UTC',
+      new Date('2026-11-03T12:00:00Z'),
+      {
+        onUpdate: (update) => updates.push(update),
+      }
+    ).then((data) => {
+      completed = true
+      return data
+    })
+    try {
+      await vi.waitFor(() => {
+        expect(updates.some((item) => item.growth)).toBe(true)
+        expect(updates.some((item) => item.studies)).toBe(true)
+        expect(updates.filter((item) => item.totals)).toHaveLength(4)
+      })
+      expect(completed).toBe(false)
+      expect(updates.some((item) => item.activity || item.performance)).toBe(
+        false
+      )
+    } finally {
+      release()
+      await result
+    }
+    expect(updates.some((item) => item.activity)).toBe(true)
+    expect(updates.some((item) => item.performance)).toBe(true)
   })
   it('reads the full history with stable pagination and only the supplied user client', async () => {
     const mock = client()

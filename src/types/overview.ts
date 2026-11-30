@@ -106,3 +106,14 @@ export type OverviewDashboardData = {
     detailsUnavailable: boolean
   }>
 }
+
+export type OverviewDashboardUpdate = Partial<
+  Omit<OverviewDashboardData, 'totals'>
+> & {
+  totals?: Partial<OverviewDashboardData['totals']>
+}
+
+export type OverviewStreamEvent =
+  | { type: 'update'; data: OverviewDashboardUpdate }
+  | { type: 'done' }
+  | { type: 'error'; error: string }

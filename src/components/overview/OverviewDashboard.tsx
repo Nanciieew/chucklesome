@@ -35,11 +35,12 @@ import {
 } from '@/components/ui/chart'
 import { Button } from '@/components/ui/button'
 import { useTimeZone } from '@/components/TimeZoneContext'
-import { fetchOverviewDashboard } from '@/app/actions/overview-dashboard'
+import { readOverviewStream } from '@/lib/overview-stream'
 import { cn } from '@/lib/utils'
 import type {
   GrowthMetric,
   OverviewDashboardData,
+  OverviewDashboardUpdate,
   OverviewResult,
   StudyStatus,
 } from '@/types/overview'
@@ -268,11 +269,10 @@ export default function OverviewDashboard({
   preview,
 }: { preview?: OverviewDashboardData } = {}) {
   const { timeZone } = useTimeZone()
-  const [data, setData] = useState<OverviewDashboardData | null>(
+  const [data, setData] = useState<OverviewDashboardUpdate | null>(
     preview ?? null
   )
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(!preview)
   const [refresh, setRefresh] = useState(0)
   const [metric, setMetric] = useState<GrowthMetric>('captions')
   const retry = () => setRefresh((value) => value + 1)
@@ -283,26 +283,32 @@ export default function OverviewDashboard({
       return
     }
     let alive = true
-    setLoading(true)
+    const controller = new AbortController()
     setData(null)
     setError(null)
-    fetchOverviewDashboard(timeZone)
-      .then((result) => {
-        if (!alive) return
-        if (result.error !== null) setError(result.error)
-        else setData(result.data)
-      })
+    fetch(`/api/admin/overview?timeZone=${encodeURIComponent(timeZone)}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((response) =>
+        readOverviewStream(response, (update) => {
+          if (alive)
+            setData((current) => ({
+              ...current,
+              ...update,
+              totals: { ...current?.totals, ...update.totals },
+            }))
+        })
+      )
       .catch(() => {
         if (alive)
           setError(
             'The overview could not be loaded. Try refreshing or signing in again.'
           )
       })
-      .finally(() => {
-        if (alive) setLoading(false)
-      })
     return () => {
       alive = false
+      controller.abort()
     }
   }, [timeZone, refresh, preview])
   const totals = [
@@ -356,12 +362,16 @@ export default function OverviewDashboard({
               <Metric
                 key={total.key}
                 label={total.label}
-                value={loading ? '…' : (data?.totals[total.key].data ?? null)}
+                value={
+                  data?.totals?.[total.key]
+                    ? (data.totals[total.key]?.data ?? null)
+                    : '…'
+                }
                 icon={total.icon}
                 href={href(total.href)}
                 showArrow
               >
-                {data?.totals[total.key].error && (
+                {data?.totals?.[total.key]?.error && (
                   <span className="mt-2 block text-xs text-muted-foreground">
                     Unavailable
                   </span>
