@@ -547,6 +547,43 @@ export const ADMIN_PAGES = ADMIN_NAVIGATION.flatMap((group) =>
   )
 )
 
+/**
+ * Pages a first-time admin needs day to day. The sidebar pins these at the top
+ * and tucks every other page under Advanced; search and breadcrumbs still use
+ * the full grouped navigation.
+ */
+export const EVERYDAY_PAGE_IDS = [
+  'overview',
+  'studies',
+  'study-wizard',
+  'images',
+  'captions',
+  'reported-captions',
+] as const
+
+export const EVERYDAY_PAGES = EVERYDAY_PAGE_IDS.map((id) => {
+  const entry = ADMIN_PAGES.find((item) => item.id === id)
+  if (!entry) throw new Error(`Unknown everyday page: ${id}`)
+  return entry
+})
+
+const everydayIds = new Set<string>(EVERYDAY_PAGE_IDS)
+export const isEverydayPage = (id: string | undefined) =>
+  id !== undefined && everydayIds.has(id)
+
+/** The grouped navigation without the pinned pages; empty groups are dropped. */
+export const ADVANCED_NAVIGATION: AdminNavGroup[] = ADMIN_NAVIGATION.map(
+  (group) => ({
+    ...group,
+    sections: group.sections
+      .map((section) => ({
+        ...section,
+        pages: section.pages.filter((entry) => !everydayIds.has(entry.id)),
+      }))
+      .filter((section) => section.pages.length > 0),
+  })
+).filter((group) => group.sections.length > 0)
+
 export function searchAdminPages(query: string) {
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
   return ADMIN_PAGES.filter((entry) => {

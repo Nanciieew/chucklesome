@@ -186,3 +186,37 @@ export function clearLegacyWizardDraft(): void {
     // The wizard must still work when browser storage is unavailable.
   }
 }
+
+const TEST_SET_WORDS = new Set([
+  "test",
+  "tests",
+  "testing",
+  "tmp",
+  "temp",
+  "demo",
+  "debug",
+  "sandbox",
+  "scratch",
+  "dummy",
+  "asdf",
+  "qa",
+]);
+const GENERATION_BATCH_SLUG = /-generation-\d{10,}-\d+$/;
+
+/**
+ * Image sets have no test flag in the database, so the wizard hides sets that
+ * are almost certainly not meant for a real study: test-like names, empty
+ * sets, and the batch sets it creates for caption generation.
+ */
+export function getHiddenImageSetReason(set: {
+  slug: string | null;
+  description?: string | null;
+  imageCount: number;
+}): "test" | "empty" | "batch" | null {
+  const slug = set.slug ?? "";
+  if (GENERATION_BATCH_SLUG.test(slug)) return "batch";
+  const words = `${slug} ${set.description ?? ""}`.toLowerCase().split(/[^a-z0-9]+/);
+  if (words.some((word) => TEST_SET_WORDS.has(word))) return "test";
+  if (set.imageCount === 0) return "empty";
+  return null;
+}

@@ -79,6 +79,7 @@ import {
   buildStudyName,
   clearLegacyWizardDraft,
   combineImageSetMembers,
+  getHiddenImageSetReason,
   ensureUniqueSlug,
   formatDateTimeDisplay,
   haveSameImageIds,
@@ -198,6 +199,7 @@ export default function StudyWizardClient({
   const [imageSort, setImageSort] = useState<PickerSort>("newest");
   const [existingSetSearch, setExistingSetSearch] = useState("");
   const [existingSetSort, setExistingSetSort] = useState<PickerSort>("newest");
+  const [showHiddenSets, setShowHiddenSets] = useState(false);
   const [selectedExistingImageSetIds, setSelectedExistingImageSetIds] = useState<number[]>([]);
   const selectedExistingImageSetIdsRef = useRef<number[]>([]);
   const [existingSetMemberIds, setExistingSetMemberIds] = useState<string[]>([]);
@@ -300,13 +302,33 @@ export default function StudyWizardClient({
   // ------------------------------------------------------------------
   // Section 1 helpers
   // ------------------------------------------------------------------
+  const hiddenImageSetIds = useMemo(
+    () =>
+      new Set(
+        existingImageSets.filter((set) => getHiddenImageSetReason(set) !== null).map((set) => set.id)
+      ),
+    [existingImageSets]
+  );
   const visibleExistingImageSets = useMemo(() => {
     const query = existingSetSearch.trim().toLowerCase();
     const filtered = existingImageSets.filter(
-      (set) => !query || (set.slug ?? "").toLowerCase().includes(query)
+      (set) =>
+        (!query || (set.slug ?? "").toLowerCase().includes(query)) &&
+        // A search or an existing selection always reveals hidden sets.
+        (showHiddenSets ||
+          Boolean(query) ||
+          !hiddenImageSetIds.has(set.id) ||
+          selectedExistingImageSetIds.includes(set.id))
     );
     return [...filtered].sort((a, b) => sortBySlugOrDate(a, b, existingSetSort));
-  }, [existingImageSets, existingSetSearch, existingSetSort]);
+  }, [
+    existingImageSets,
+    existingSetSearch,
+    existingSetSort,
+    showHiddenSets,
+    hiddenImageSetIds,
+    selectedExistingImageSetIds,
+  ]);
 
   const filteredLibraryImages = useMemo(() => {
     const query = imageSearch.trim().toLowerCase();
@@ -987,9 +1009,24 @@ export default function StudyWizardClient({
                 />
                 <SortDropdown label="image sets" value={existingSetSort} onChange={setExistingSetSort} />
               </div>
+              {hiddenImageSetIds.size > 0 ? (
+                <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={showHiddenSets}
+                    onChange={(event) => setShowHiddenSets(event.target.checked)}
+                    className="h-4 w-4 accent-blue-600 dark:accent-cyan-300"
+                  />
+                  Show test, empty, and auto-created sets ({hiddenImageSetIds.size})
+                </label>
+              ) : null}
               <div role="group" aria-label="Image sets" className="max-h-[280px] space-y-1 overflow-y-auto rounded-lg border border-border/60 p-1">
                 {visibleExistingImageSets.length === 0 ? (
-                  <p className="p-4 text-center text-sm text-muted-foreground">No image sets found.</p>
+                  <p className="p-4 text-center text-sm text-muted-foreground">
+                    {hiddenImageSetIds.size > 0 && !showHiddenSets
+                      ? "No image sets found. Test, empty, and auto-created sets are hidden."
+                      : "No image sets found."}
+                  </p>
                 ) : visibleExistingImageSets.map((set) => {
                   const isSelected = selectedExistingImageSetIds.includes(set.id);
                   return (
