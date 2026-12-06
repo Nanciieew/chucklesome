@@ -42,8 +42,8 @@ import type {
   OverviewDashboardData,
   OverviewDashboardUpdate,
   OverviewResult,
-  StudyStatus,
 } from '@/types/overview'
+import { scheduleStyle, visibilityStyle } from '@/lib/study-status'
 
 const number = (value: number) =>
   value.toLocaleString('en-US', { maximumFractionDigits: 1 })
@@ -78,12 +78,6 @@ const GROWTH = {
     href: '/captions',
   },
 } as const
-const statusStyle: Record<StudyStatus, string> = {
-  Open: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  Scheduled: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  Ended: 'bg-slate-500/10 text-slate-600 dark:text-slate-400',
-  Private: 'bg-violet-500/10 text-violet-700 dark:text-violet-400',
-}
 
 function Metric({
   label,
@@ -897,11 +891,15 @@ export default function OverviewDashboard({
                 <>
                   <div className="grid gap-3 sm:grid-cols-3">
                     <Metric
-                      label="Open studies"
-                      value={studies.open}
+                      label="Live studies"
+                      value={studies.live}
                       icon={FlaskConical}
                       accent
-                    />
+                    >
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Public and running now
+                      </p>
+                    </Metric>
                     <Metric
                       label="Participants"
                       value={studies.participants}
@@ -913,24 +911,34 @@ export default function OverviewDashboard({
                       icon={CheckCircle2}
                     />
                   </div>
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    {[
-                      ['Open', studies.open],
-                      ['Scheduled', studies.scheduled],
-                      ['Ended', studies.ended],
-                      ['Private', studies.private],
-                    ].map(([status, count]) => (
-                      <span
-                        key={status as string}
-                        className={cn(
-                          'rounded-full px-2.5 py-1 font-medium',
-                          statusStyle[status as StudyStatus]
-                        )}
+                  <dl className="grid gap-3 text-xs sm:grid-cols-2">
+                    {(
+                      [
+                        ['Schedule', studies.schedule, scheduleStyle],
+                        ['Visibility', studies.visibility, visibilityStyle],
+                      ] as const
+                    ).map(([axis, counts, styles]) => (
+                      <div
+                        key={axis}
+                        className="flex flex-wrap items-center gap-2"
                       >
-                        {status} · {count}
-                      </span>
+                        <dt className="w-16 font-medium text-muted-foreground">
+                          {axis}
+                        </dt>
+                        {Object.entries(counts).map(([label, count]) => (
+                          <dd
+                            key={label}
+                            className={cn(
+                              'rounded-full px-2.5 py-1 font-medium tabular-nums',
+                              styles[label as keyof typeof styles]
+                            )}
+                          >
+                            {label} · {number(count)}
+                          </dd>
+                        ))}
+                      </div>
                     ))}
-                  </div>
+                  </dl>
                   {studies.rows.length === 0 ? (
                     <Empty>
                       No studies are available yet. Create a study to begin
@@ -938,14 +946,14 @@ export default function OverviewDashboard({
                     </Empty>
                   ) : (
                     <div className="overflow-x-auto rounded-xl border">
-                      <table className="w-full min-w-[450px] text-left text-xs">
+                      <table className="w-full min-w-[520px] text-left text-xs">
                         <caption className="sr-only">
-                          Recent studies, with open studies first. Participants
-                          and votes include the full history.
+                          Recent studies, with running studies first.
+                          Participants and votes include the full history.
                         </caption>
                         <thead className="bg-muted/60 text-muted-foreground">
                           <tr>
-                            {['Id', 'Study', 'Status', 'People', 'Votes'].map(
+                            {['Id', 'Study', 'Schedule', 'Visibility', 'People', 'Votes'].map(
                               (label) => (
                                 <th
                                   key={label}
@@ -980,16 +988,23 @@ export default function OverviewDashboard({
                                   {study.name}
                                 </Link>
                               </td>
-                              <td className="px-3 py-3">
-                                <span
-                                  className={cn(
-                                    'inline-block rounded-full px-2 py-1 font-medium',
-                                    statusStyle[study.status]
-                                  )}
-                                >
-                                  {study.status}
-                                </span>
-                              </td>
+                              {(
+                                [
+                                  [study.schedule, scheduleStyle],
+                                  [study.visibility, visibilityStyle],
+                                ] as const
+                              ).map(([label, styles]) => (
+                                <td key={label} className="px-3 py-3">
+                                  <span
+                                    className={cn(
+                                      'inline-block rounded-full px-2 py-1 font-medium',
+                                      styles[label as keyof typeof styles]
+                                    )}
+                                  >
+                                    {label}
+                                  </span>
+                                </td>
+                              ))}
                               <td className="px-3 py-3 tabular-nums">
                                 {number(study.participants)}
                               </td>
@@ -1003,9 +1018,12 @@ export default function OverviewDashboard({
                     </div>
                   )}
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Open public studies appear first, then scheduled, private,
-                    and ended studies. Participants are people who started a
-                    study; votes must have a study association.
+                    Schedule and visibility are counted separately, so each
+                    study appears once in each row. Running studies appear
+                    first, then scheduled and ended ones; within each group,
+                    public studies come before private ones. People and votes
+                    are all-time counts. Participants are people who started a
+                    study, and votes must belong to a study.
                   </p>
                 </>
               )}

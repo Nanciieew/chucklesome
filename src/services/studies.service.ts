@@ -11,6 +11,7 @@ import type {
   StudyImageSetImageMappingWithDetails,
 } from "@/types/study";
 import type { CaptionVote } from "@/types/caption-vote";
+import type { StudyParticipant, StudyVoteEvent } from "@/lib/study-results";
 import {
   applyInsertAuditFields,
   applyUpdateAuditFields,
@@ -273,6 +274,53 @@ export class StudiesService {
     } catch (error) {
       console.error("Error deleting study:", error);
       return false;
+    }
+  }
+
+  /** All vote events and participants for one study; null when either read fails. */
+  static async getStudyResultSources(
+    studyId: number
+  ): Promise<{ events: StudyVoteEvent[]; participants: StudyParticipant[] } | null> {
+    if (!supabase) return null;
+    const client = supabase;
+    const PAGE = 1000;
+    const readAll = async <T,>(
+      page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>
+    ): Promise<T[]> => {
+      const rows: T[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await page(from, from + PAGE - 1);
+        if (error) throw error;
+        const batch = (data ?? []) as T[];
+        rows.push(...batch);
+        if (batch.length < PAGE) return rows;
+      }
+    };
+    try {
+      const [events, participants] = await Promise.all([
+        readAll<StudyVoteEvent>((from, to) =>
+          client
+            .from("study_caption_vote_events")
+            .select(
+              "caption_id,vote_value,profile_id,mapping:study_caption_mappings!study_caption_vote_events_study_caption_mapping_id_fkey!inner(study_id)"
+            )
+            .eq("mapping.study_id", studyId)
+            .order("id", { ascending: true })
+            .range(from, to)
+        ),
+        readAll<StudyParticipant>((from, to) =>
+          client
+            .from("study_participations")
+            .select("profile_id,ended_at")
+            .eq("study_id", studyId)
+            .order("profile_id", { ascending: true })
+            .range(from, to)
+        ),
+      ]);
+      return { events, participants };
+    } catch (error) {
+      console.error("Error fetching study results:", error);
+      return null;
     }
   }
 

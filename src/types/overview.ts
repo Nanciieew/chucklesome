@@ -1,4 +1,5 @@
 import type { Database } from '@/types/supabase'
+import type { StudySchedule, StudyVisibility } from '@/lib/study-status'
 
 type Row<T extends keyof Database['public']['Tables']> =
   Database['public']['Tables'][T]['Row']
@@ -50,11 +51,11 @@ export type OverviewSources = {
   captionDetails: OverviewResult<CaptionSummary[]>
 }
 export type GrowthSeriesPoint = { date: string } & Record<GrowthMetric, number>
-export type StudyStatus = 'Open' | 'Scheduled' | 'Ended' | 'Private'
 export type StudyProgressRow = {
   id: number
   name: string
-  status: StudyStatus
+  schedule: StudySchedule
+  visibility: StudyVisibility
   participants: number
   votes: number
 }
@@ -87,10 +88,10 @@ export type OverviewDashboardData = {
     breakdown: { name: string; users: number }[]
   }>
   studies: OverviewResult<{
-    open: number
-    scheduled: number
-    ended: number
-    private: number
+    /** Public and running: the studies participants can vote in right now. */
+    live: number
+    schedule: Record<StudySchedule, number>
+    visibility: Record<StudyVisibility, number>
     participants: number
     votes: number
     rows: StudyProgressRow[]

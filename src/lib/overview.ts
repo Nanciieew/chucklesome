@@ -7,8 +7,13 @@ import type {
   OverviewSources,
   OverviewStudy,
   OverviewVote,
-  StudyStatus,
 } from '@/types/overview'
+import {
+  isStudyLive,
+  studySchedule,
+  studyVisibility,
+  type StudySchedule,
+} from '@/lib/study-status'
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>()
 export function overviewDay(
@@ -55,21 +60,6 @@ export function getOverviewPeriod(
     days: days.length ? days : [today],
     end: now.toISOString(),
   }
-}
-
-export function studyStatus(study: OverviewStudy, now: Date): StudyStatus {
-  if (study.is_private) return 'Private'
-  if (
-    study.end_datetime_utc &&
-    Date.parse(study.end_datetime_utc) <= now.getTime()
-  )
-    return 'Ended'
-  if (
-    study.start_datetime_utc &&
-    Date.parse(study.start_datetime_utc) > now.getTime()
-  )
-    return 'Scheduled'
-  return 'Open'
 }
 
 export function rankOverviewCaptions(
@@ -251,38 +241,47 @@ export function buildOverviewDashboard(
         (voteCounts.get(row.mapping.study_id) ?? 0) + 1
       )
     }
-    const statuses = { Open: 0, Scheduled: 0, Ended: 0, Private: 0 }
+    const schedule: Record<StudySchedule, number> = {
+      Running: 0,
+      Scheduled: 0,
+      Ended: 0,
+    }
+    const visibility = { Public: 0, Private: 0 }
+    let live = 0
     const rows = sources.studies.data.map((study) => {
-      const status = studyStatus(study, now)
-      statuses[status]++
-      return {
+      const row = {
         id: study.id,
         name: study.slug?.trim() || `Study ${study.id}`,
-        status,
+        schedule: studySchedule(study, now),
+        visibility: studyVisibility(study),
         participants: participants.get(study.id)?.size ?? 0,
         votes: voteCounts.get(study.id) ?? 0,
         created: study.created_datetime_utc,
       }
+      schedule[row.schedule]++
+      visibility[row.visibility]++
+      if (isStudyLive(study, now)) live++
+      return row
     })
-    const order: Record<StudyStatus, number> = {
-      Open: 0,
+    const order: Record<StudySchedule, number> = {
+      Running: 0,
       Scheduled: 1,
-      Private: 2,
-      Ended: 3,
+      Ended: 2,
     }
     rows.sort(
       (a, b) =>
-        order[a.status] - order[b.status] ||
+        order[a.schedule] - order[b.schedule] ||
+        Number(a.visibility === 'Private') -
+          Number(b.visibility === 'Private') ||
         b.created.localeCompare(a.created) ||
         b.id - a.id
     )
     studies = {
       error: null,
       data: {
-        open: statuses.Open,
-        scheduled: statuses.Scheduled,
-        ended: statuses.Ended,
-        private: statuses.Private,
+        live,
+        schedule,
+        visibility,
         participants: allParticipants.size,
         votes: [...voteCounts.values()].reduce((sum, value) => sum + value, 0),
         rows: rows.slice(0, 6).map(({ created: _created, ...row }) => row),

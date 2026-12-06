@@ -4,7 +4,6 @@ import {
   getOverviewPeriod,
   overviewDay,
   rankOverviewCaptions,
-  studyStatus,
 } from './overview'
 import { createOverviewPreview } from './overview-preview'
 import type {
@@ -151,16 +150,6 @@ describe('historical growth and activity', () => {
 })
 
 describe('study progress', () => {
-  it('classifies visibility and schedule without treating private studies as open', () => {
-    expect(studyStatus(study(), now)).toBe('Open')
-    expect(studyStatus(study({ is_private: true }), now)).toBe('Private')
-    expect(studyStatus(study({ start_datetime_utc: future }), now)).toBe(
-      'Scheduled'
-    )
-    expect(
-      studyStatus(study({ end_datetime_utc: now.toISOString() }), now)
-    ).toBe('Ended')
-  })
   it('counts historical and current participants and votes, and puts open studies first', () => {
     const sources = empty()
     sources.studies = ok([study({ id: 2, is_private: true }), study()])
@@ -179,12 +168,22 @@ describe('study progress', () => {
     ])
     const result = buildOverviewDashboard(period, sources, totals, now).studies
       .data!
-    expect(result.open).toBe(1)
-    expect(result.private).toBe(1)
+    expect(result.live).toBe(1)
+    expect(result.schedule).toEqual({ Running: 2, Scheduled: 0, Ended: 0 })
+    expect(result.visibility).toEqual({ Public: 1, Private: 1 })
     expect(result.participants).toBe(2)
     expect(result.votes).toBe(2)
     expect(result.rows.map((row) => row.id)).toEqual([1, 2])
-    expect(result.rows[0]).toMatchObject({ participants: 2, votes: 2 })
+    expect(result.rows[0]).toMatchObject({
+      participants: 2,
+      votes: 2,
+      schedule: 'Running',
+      visibility: 'Public',
+    })
+    expect(result.rows[1]).toMatchObject({
+      schedule: 'Running',
+      visibility: 'Private',
+    })
   })
 })
 
@@ -255,7 +254,7 @@ describe('dashboard preview', () => {
     (zone) => {
       const data = createOverviewPreview(zone, 'populated', now)
       expect(data.growth.data?.metrics.users).toBe(151 + 108)
-      expect(data.studies.data?.open).toBe(3)
+      expect(data.studies.data?.live).toBe(3)
       expect(data.performance.data?.captions).toHaveLength(5)
       expect(data.activity.data?.total).toBeGreaterThan(0)
     }

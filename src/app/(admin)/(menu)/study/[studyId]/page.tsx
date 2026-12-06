@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import {
   ArrowDown,
@@ -45,6 +46,15 @@ import {
 } from "@/services/studies.service";
 import { useTimeZone } from "@/components/TimeZoneContext";
 import { getStudySiteUrl, STUDY_SITE_HOST } from "@/utils/study-site";
+import StudyResults from "@/components/study/StudyResults";
+import { summarizeStudyResults, type StudyParticipant, type StudyVoteEvent } from "@/lib/study-results";
+import {
+  scheduleStyle,
+  studySchedule,
+  studyVisibility,
+  visibilityStyle,
+} from "@/lib/study-status";
+import { cn } from "@/lib/utils";
 
 const formatDateTime = (value: string | null | undefined, timeZone: string) => {
   if (!value) return "-";
@@ -64,34 +74,65 @@ const formatDateTime = (value: string | null | undefined, timeZone: string) => {
 const getStudyLabel = (study: Study) =>
   study.slug?.trim() ? study.slug : `Study ${study.id}`;
 
-const getStudyShownStatus = (study: Study, shownStudy: Study | null) => {
-  if (shownStudy?.id === study.id) {
+type StudyNextAction =
+  | { label: string; href: string; external?: boolean }
+  | { label: string; toggleVisibility: true };
+
+/** One sentence that explains where the study stands, plus the single next step. */
+const getStudyStatusLine = (
+  study: Study,
+  shownStudy: Study | null,
+  captionCount: number | null,
+  timeZone: string
+): { message: string; shownNow: boolean; action: StudyNextAction | null } => {
+  const schedule = studySchedule(study);
+  const isPublic = studyVisibility(study) === "Public";
+  const shownNow = shownStudy?.id === study.id;
+  const end = study.end_datetime_utc ? formatDateTime(study.end_datetime_utc, timeZone) : null;
+  const start = formatDateTime(study.start_datetime_utc, timeZone);
+
+  if (schedule === "Ended") {
     return {
-      label: "Shown now",
-      description: "This is the highest-id active public study.",
-      variant: "secondary" as const,
+      message: `Ended ${end}. Voting is closed.`,
+      shownNow,
+      action: { label: "Review results", href: "#results" },
     };
   }
-  if (StudiesService.isStudyActiveAt(study)) {
+  if (captionCount === 0) {
     return {
-      label: "Not shown",
-      description: shownStudy
-        ? `${getStudyLabel(shownStudy)} has the highest active id.`
-        : "No active study is currently selected.",
-      variant: "outline" as const,
+      message: "No captions are mapped yet, so participants have nothing to vote on.",
+      shownNow,
+      action: { label: "Add captions", href: "/study-caption-mappings" },
     };
   }
-  if (study.is_private) {
+  if (!isPublic) {
     return {
-      label: "Private",
-      description: "Make public to make this study eligible.",
-      variant: "outline" as const,
+      message:
+        schedule === "Scheduled"
+          ? `Scheduled to open ${start}, but participants can't see it until it is public.`
+          : "Participants can't see this study yet.",
+      shownNow,
+      action: { label: "Make public", toggleVisibility: true },
+    };
+  }
+  if (schedule === "Scheduled") {
+    return {
+      message: `Opens to participants ${start}.`,
+      shownNow,
+      action: { label: "Preview study", href: getStudySiteUrl(study.id), external: true },
+    };
+  }
+  if (!shownNow && shownStudy) {
+    return {
+      message: `Public and running, but participants see ${getStudyLabel(shownStudy)} instead because it has a higher id.`,
+      shownNow,
+      action: { label: `Open ${getStudyLabel(shownStudy)}`, href: `/study/${shownStudy.id}` },
     };
   }
   return {
-    label: "Inactive",
-    description: "This study is outside the current date window.",
-    variant: "outline" as const,
+    message: `Live: participants are voting now${end ? ` until ${end}` : ""}.`,
+    shownNow,
+    action: { label: "View results", href: "#results" },
   };
 };
 
@@ -204,6 +245,14 @@ export default function StudyDetailPage() {
   const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false);
   const [dedupeFinished, setDedupeFinished] = useState(false);
   const [dedupeStarted, setDedupeStarted] = useState(false);
+  const [resultSources, setResultSources] = useState<{
+    events: StudyVoteEvent[];
+    participants: StudyParticipant[];
+  } | null>(null);
+  const [isLoadingResults, setIsLoadingResults] = useState(true);
+  const [resultsFailed, setResultsFailed] = useState(false);
+  const [resultsRefresh, setResultsRefresh] = useState(0);
+  const retryResults = useCallback(() => setResultsRefresh((value) => value + 1), []);
 
   useEffect(() => {
     setDedupeFinished(false);
@@ -265,6 +314,47 @@ export default function StudyDetailPage() {
     };
   }, [studyId]);
 
+  useEffect(() => {
+    let active = true;
+    if (studyId == null) {
+      setResultSources(null);
+      setIsLoadingResults(false);
+      return;
+    }
+    setIsLoadingResults(true);
+    setResultsFailed(false);
+    void StudiesService.getStudyResultSources(studyId).then((data) => {
+      if (!active) return;
+      setResultSources(data);
+      setResultsFailed(data === null);
+      setIsLoadingResults(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [studyId, resultsRefresh]);
+
+  const results = useMemo(() => {
+    if (!resultSources) return null;
+    const captionIds = mappings
+      .map((mapping) => mapping.captions?.id ?? mapping.caption_id)
+      .filter((id): id is string => Boolean(id));
+    return summarizeStudyResults(resultSources.events, resultSources.participants, [
+      ...new Set(captionIds),
+    ]);
+  }, [resultSources, mappings]);
+
+  const captionText = useMemo(
+    () =>
+      new Map(
+        mappings.flatMap((mapping) => {
+          const id = mapping.captions?.id ?? mapping.caption_id;
+          return id ? [[id, mapping.captions?.content ?? "No caption content"] as const] : [];
+        })
+      ),
+    [mappings]
+  );
+
   const rows = useMemo(() => {
     return mappings.map((mapping) => {
       const caption = mapping.captions;
@@ -324,7 +414,14 @@ export default function StudyDetailPage() {
     () => StudiesService.getCurrentlyShownStudy(studies),
     [studies]
   );
-  const shownStatus = study ? getStudyShownStatus(study, currentlyShownStudy) : null;
+  const statusLine = study
+    ? getStudyStatusLine(
+        study,
+        currentlyShownStudy,
+        isLoadingMappings ? null : mappings.length,
+        timeZone
+      )
+    : null;
 
   const normalizedSearch = captionSearch.trim().toLowerCase();
   const filteredRows = useMemo(() => {
@@ -554,7 +651,7 @@ export default function StudyDetailPage() {
         <div className="page-header">
           <h1 className="page-title">Study</h1>
           <p className="page-subtitle">
-            Review study details and associated captions.
+            Status, results, and captions for this study.
           </p>
         </div>
         <Button variant="outline" onClick={() => router.push("/studies")}>
@@ -570,40 +667,64 @@ export default function StudyDetailPage() {
               <CardTitle>Study Details</CardTitle>
               <CardDescription>Study metadata and timeline.</CardDescription>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {study ? (
-                <div className="flex items-center gap-3 rounded-md border border-border/60 bg-muted/20 px-3 py-2">
-                  <Switch
-                    checked={!study.is_private}
-                    disabled={isUpdatingPrivacy}
-                    onCheckedChange={(checked) => void handleToggleStudyPrivacy(checked)}
-                    aria-label={`${study.is_private ? "Make public" : "Make private"} ${getStudyLabel(study)}`}
-                  />
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-foreground">
-                      {study.is_private ? "Private" : "Public"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {study.is_private ? "Private for normal users" : "Public for normal users"}
-                    </p>
-                  </div>
-                </div>
-              ) : null}
-              {shownStatus ? (
-                <div className="space-y-1">
-                  <Badge variant={shownStatus.variant} className="font-sans">
-                    {shownStatus.label}
-                  </Badge>
-                  <p className="max-w-[260px] text-xs text-muted-foreground">
-                    {shownStatus.description}
-                  </p>
-                </div>
-              ) : null}
-              <Badge variant="secondary" className="font-sans">
-                {study ? getStudyLabel(study) : "Study"}
-              </Badge>
-            </div>
+            <Badge variant="secondary" className="font-sans">
+              {study ? getStudyLabel(study) : "Study"}
+            </Badge>
           </div>
+          {study && statusLine ? (
+            <div
+              role="status"
+              className="flex flex-col gap-3 rounded-lg border border-border/60 bg-muted/20 p-3 lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", scheduleStyle[studySchedule(study)])}>
+                  {studySchedule(study)}
+                </span>
+                <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", visibilityStyle[studyVisibility(study)])}>
+                  {studyVisibility(study)}
+                </span>
+                {statusLine.shownNow && (
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                    Shown now
+                  </span>
+                )}
+                <span className="text-foreground">{statusLine.message}</span>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-3">
+                {!(statusLine.action && "toggleVisibility" in statusLine.action) && (
+                  <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <Switch
+                      checked={!study.is_private}
+                      disabled={isUpdatingPrivacy}
+                      onCheckedChange={(checked) => void handleToggleStudyPrivacy(checked)}
+                      aria-label={`${study.is_private ? "Make public" : "Make private"} ${getStudyLabel(study)}`}
+                    />
+                    Visible to participants
+                  </label>
+                )}
+                {statusLine.action && "toggleVisibility" in statusLine.action ? (
+                  <Button
+                    size="sm"
+                    disabled={isUpdatingPrivacy}
+                    onClick={() => void handleToggleStudyPrivacy(true)}
+                  >
+                    {statusLine.action.label}
+                  </Button>
+                ) : statusLine.action ? (
+                  <Button size="sm" asChild>
+                    {statusLine.action.external ? (
+                      <a href={statusLine.action.href} target="_blank" rel="noopener noreferrer">
+                        {statusLine.action.label}
+                        <ExternalLink className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <Link href={statusLine.action.href}>{statusLine.action.label}</Link>
+                    )}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
           {isLoadingStudy ? (
             <div className="py-10 text-center">
               <div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2" />
@@ -629,7 +750,7 @@ export default function StudyDetailPage() {
               </div>
               <div className="space-y-1">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Public study
+                  Study link
                 </p>
                 <div className="flex items-center gap-1">
                   <a
@@ -651,21 +772,6 @@ export default function StudyDetailPage() {
                 <p className="text-muted-foreground">
                   {study.description || "-"}
                 </p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Shown
-                </p>
-                {shownStatus ? (
-                  <div className="space-y-1">
-                    <Badge variant={shownStatus.variant} className="font-sans">
-                      {shownStatus.label}
-                    </Badge>
-                    <p className="text-xs text-muted-foreground">{shownStatus.description}</p>
-                  </div>
-                ) : (
-                  "-"
-                )}
               </div>
               <div className="space-y-1">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -691,26 +797,18 @@ export default function StudyDetailPage() {
                   {formatDateTime(study.end_datetime_utc, timeZone)}
                 </p>
               </div>
-              <div className="space-y-1">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Study Link
-                </p>
-                <div className="flex items-center gap-1">
-                  <a
-                    href={getStudySiteUrl(study.id)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block text-primary underline underline-offset-4 hover:text-primary/80"
-                  >
-                    {STUDY_SITE_HOST}/study/{study.id}
-                  </a>
-                  <CopyStudyLinkButton url={getStudySiteUrl(study.id)} />
-                </div>
-              </div>
             </div>
           )}
         </CardContent>
       </Card>
+
+      <StudyResults
+        results={results}
+        error={resultsFailed}
+        loading={isLoadingResults || isLoadingMappings}
+        captionText={captionText}
+        onRetry={retryResults}
+      />
 
       <Card className="animate-in fade-in-0 slide-in-from-bottom-3">
         <CardContent className="p-4 space-y-4">
