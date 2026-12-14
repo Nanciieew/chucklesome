@@ -48,6 +48,7 @@ import {
 import { useTheme } from 'next-themes'
 
 const EVERYDAY_ICONS: Record<string, LucideIcon> = {
+  overview: Home,
   studies: FlaskConical,
   'study-quick': Zap,
   images: Images,
@@ -56,7 +57,6 @@ const EVERYDAY_ICONS: Record<string, LucideIcon> = {
 }
 
 const GROUP_ICONS = {
-  overview: Home,
   content: PanelsTopLeft,
   'caption-generation': Bot,
   studies: FlaskConical,
@@ -221,7 +221,7 @@ export default function Sidebar({
             aria-expanded={!collapsed && othersOpen}
             aria-controls="nav-others"
             aria-label={collapsed ? 'Others' : undefined}
-            title="Overview, setup, generation internals, audience data, access, and reports"
+            title="Setup, generation internals, audience data, access, and reports"
             onClick={() => {
               if (collapsed) {
                 setCollapsed(false)

@@ -10,8 +10,6 @@ import type {
   OverviewParticipation,
   OverviewResult,
   OverviewShare,
-  OverviewStudy,
-  OverviewStudyVote,
   OverviewTimestamp,
   OverviewVote,
 } from '@/types/overview'
@@ -237,15 +235,6 @@ async function loadAuthorizedOverview(
     shares,
     screenshots,
   }))
-  const profilesPromise = safe('new users', () =>
-    read<OverviewTimestamp>('profiles', 'id,created_datetime_utc')
-  )
-  const imagesPromise = safe('new images', () =>
-    read<OverviewTimestamp>('images', 'id,created_datetime_utc')
-  )
-  const captionsPromise = safe('new captions', () =>
-    read<OverviewTimestamp>('captions', 'id,created_datetime_utc')
-  )
   const requestsPromise = safe('caption requests', () =>
     read<OverviewActivity>(
       'caption_requests',
@@ -267,12 +256,6 @@ async function loadAuthorizedOverview(
   const screenshotsPromise = safe('screenshots', () =>
     read<OverviewTimestamp>('screenshots', 'id,created_datetime_utc')
   )
-  const studiesPromise = safe('studies', () =>
-    read<OverviewStudy>(
-      'studies',
-      'id,slug,created_datetime_utc,start_datetime_utc,end_datetime_utc,is_private'
-    )
-  )
   const participationsPromise = safe('study participation', () =>
     read<OverviewParticipation>(
       'study_participations',
@@ -280,25 +263,14 @@ async function loadAuthorizedOverview(
       ['study_id', 'profile_id']
     )
   )
-  const studyVotesPromise = safe('study votes', () =>
-    read<OverviewStudyVote>(
-      'study_caption_vote_events',
-      'id,created_datetime_utc,mapping:study_caption_mappings!study_caption_vote_events_study_caption_mapping_id_fkey(study_id)'
-    )
-  )
 
   const unavailable = { data: null, error: 'Not requested.' } as const
   const unusedSources: OverviewSources = {
-    profiles: unavailable,
-    images: unavailable,
-    captions: unavailable,
     requests: unavailable,
     votes: unavailable,
     shares: unavailable,
     screenshots: unavailable,
-    studies: unavailable,
     participations: unavailable,
-    studyVotes: unavailable,
     captionDetails: unavailable,
   }
   const unusedTotals: OverviewDashboardData['totals'] = {
@@ -314,15 +286,6 @@ async function loadAuthorizedOverview(
       unusedTotals,
       now
     )
-  const growthPromise = Promise.all([
-    profilesPromise,
-    imagesPromise,
-    captionsPromise,
-  ]).then(([profiles, images, captions]) => {
-    const result = summarize({ profiles, images, captions })
-    publish({ growth: result.growth })
-    return result
-  })
   const activityPromise = Promise.all([
     requestsPromise,
     votesPromise,
@@ -331,15 +294,6 @@ async function loadAuthorizedOverview(
   ]).then(([requests, votes, shares, participations]) => {
     const result = summarize({ requests, votes, shares, participations })
     publish({ activity: result.activity })
-    return result
-  })
-  const studyPromise = Promise.all([
-    studiesPromise,
-    participationsPromise,
-    studyVotesPromise,
-  ]).then(([studies, participations, studyVotes]) => {
-    const result = summarize({ studies, participations, studyVotes })
-    publish({ studies: result.studies })
     return result
   })
   const performancePromise = Promise.all([
@@ -367,25 +321,21 @@ async function loadAuthorizedOverview(
     publish({ performance: result.performance })
     return result
   })
-  const [totals, growth, activity, studies, performance] = await Promise.all([
+  const [totals, activity, performance] = await Promise.all([
     totalsPromise,
-    growthPromise,
     activityPromise,
-    studyPromise,
     performancePromise,
   ])
   signal?.throwIfAborted()
   // Summaries are calculated once per section; the final result reuses them.
-  const earliest = [growth, activity, studies, performance].sort((a, b) =>
+  const earliest = [activity, performance].sort((a, b) =>
     a.period.days[0].localeCompare(b.period.days[0])
   )[0].period
   return {
     period: earliest,
     generatedAt: now.toISOString(),
     totals,
-    growth: growth.growth,
     activity: activity.activity,
-    studies: studies.studies,
     performance: performance.performance,
   }
 }

@@ -162,6 +162,7 @@ describe('navigation preferences and job return links', () => {
 describe('everyday and other navigation', () => {
   it('pins a short everyday list and keeps every other page under Others exactly once', () => {
     expect(EVERYDAY_PAGES.map((page) => page.label)).toEqual([
+      'Overview',
       'All Studies',
       'Quick Study',
       'All Images',
@@ -174,6 +175,6 @@ describe('everyday and other navigation', () => {
     const everyday = EVERYDAY_PAGES.map((page) => page.id)
     expect(advanced.some((id) => everyday.includes(id))).toBe(false)
     expect(new Set([...advanced, ...everyday]).size).toBe(ADMIN_PAGES.length)
-    expect(OTHER_NAVIGATION.map((group) => group.id)).toContain('overview')
+    expect(OTHER_NAVIGATION.map((group) => group.id)).not.toContain('overview')
   })
 })

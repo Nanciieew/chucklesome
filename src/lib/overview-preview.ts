@@ -23,16 +23,11 @@ export function createOverviewPreview(
   const currentDays = period.days.slice(7, 14)
   const ok = <T>(data: T): OverviewResult<T> => ({ data, error: null })
   const sources: OverviewSources = {
-    profiles: ok([]),
-    images: ok([]),
-    captions: ok([]),
     requests: ok([]),
     votes: ok([]),
     shares: ok([]),
     screenshots: ok([]),
-    studies: ok([]),
     participations: ok([]),
-    studyVotes: ok([]),
     captionDetails: ok([]),
   }
   const totals: OverviewDashboardData['totals'] = {
@@ -56,27 +51,9 @@ export function createOverviewPreview(
     'd82c1642-4d44-4444-8444-444444444444',
     'e57901b3-5e55-4555-8555-555555555555',
   ]
-  const userCounts = [12, 18, 16, 24, 22, 31, 28],
-    priorUsers = [9, 12, 15, 14, 18, 21, 19]
-  const imageCounts = [23, 34, 29, 42, 39, 56, 47],
-    priorImages = [20, 26, 28, 31, 27, 39, 35]
-  const captionCounts = [124, 182, 159, 245, 214, 307, 268],
-    priorCaptions = [112, 145, 153, 174, 162, 221, 195]
   for (const [week, days] of [previousDays, currentDays].entries()) {
     for (const [index, day] of days.entries()) {
       const date = stamp(day)
-      for (const [key, counts] of [
-        ['profiles', week ? userCounts : priorUsers],
-        ['images', week ? imageCounts : priorImages],
-        ['captions', week ? captionCounts : priorCaptions],
-      ] as const) {
-        sources[key].data!.push(
-          ...Array.from({ length: counts[index] }, (_, i) => ({
-            id: `${key}-${week}-${index}-${i}`,
-            created_datetime_utc: date,
-          }))
-        )
-      }
       const active = week ? 35 + index * 7 : 25 + index * 6
       for (let i = 0; i < active; i++) {
         sources.requests.data!.push({
@@ -112,66 +89,9 @@ export function createOverviewPreview(
             study_id: 501 + (i % 3),
             started_at: date,
           })
-        for (let i = 0; i < 80 + index * 11; i++)
-          sources.studyVotes.data!.push({
-            id: `sv-${index}-${i}`,
-            created_datetime_utc: date,
-            mapping: { study_id: 501 + (i % 3) },
-          })
       }
     }
   }
-  const tomorrow = new Date(now.getTime() + 86400_000).toISOString()
-  sources.studies = ok([
-    {
-      id: 501,
-      slug: 'Campus comedy · Round 4',
-      created_datetime_utc: stamp(currentDays[0]),
-      start_datetime_utc: stamp(previousDays[0]),
-      end_datetime_utc: tomorrow,
-      is_private: false,
-    },
-    {
-      id: 502,
-      slug: 'Caption comparison · November',
-      created_datetime_utc: stamp(currentDays[0]),
-      start_datetime_utc: stamp(previousDays[0]),
-      end_datetime_utc: null,
-      is_private: false,
-    },
-    {
-      id: 503,
-      slug: 'Workplace humor pilot',
-      created_datetime_utc: stamp(currentDays[0]),
-      start_datetime_utc: stamp(previousDays[0]),
-      end_datetime_utc: tomorrow,
-      is_private: false,
-    },
-    {
-      id: 504,
-      slug: 'Weekend caption study',
-      created_datetime_utc: stamp(currentDays[0]),
-      start_datetime_utc: tomorrow,
-      end_datetime_utc: null,
-      is_private: false,
-    },
-    {
-      id: 505,
-      slug: 'Flavor exploration draft',
-      created_datetime_utc: stamp(currentDays[0]),
-      start_datetime_utc: null,
-      end_datetime_utc: null,
-      is_private: true,
-    },
-    {
-      id: 506,
-      slug: 'October baseline',
-      created_datetime_utc: stamp(previousDays[0]),
-      start_datetime_utc: stamp(previousDays[0]),
-      end_datetime_utc: stamp(currentDays[0]),
-      is_private: false,
-    },
-  ])
   sources.captionDetails = ok(
     captionIds.map((id, i) => ({
       id,
@@ -190,10 +110,6 @@ export function createOverviewPreview(
   totals.screenshots = ok(2318)
   if (state === 'error') {
     sources.votes = { data: null, error: 'Caption votes could not be loaded.' }
-    sources.studyVotes = {
-      data: null,
-      error: 'Study votes could not be loaded.',
-    }
     totals.screenshots = {
       data: null,
       error: 'Screenshots could not be loaded.',

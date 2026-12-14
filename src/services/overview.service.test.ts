@@ -175,7 +175,7 @@ describe('JWT-scoped overview reads', () => {
       },
     ])
   })
-  it('publishes totals, growth, and study results while a slow vote table is still loading', async () => {
+  it('publishes totals while a slow vote table is still loading', async () => {
     let release!: () => void
     const waitForVotes = new Promise<void>((resolve) => {
       release = resolve
@@ -196,8 +196,6 @@ describe('JWT-scoped overview reads', () => {
     })
     try {
       await vi.waitFor(() => {
-        expect(updates.some((item) => item.growth)).toBe(true)
-        expect(updates.some((item) => item.studies)).toBe(true)
         expect(updates.filter((item) => item.totals)).toHaveLength(4)
       })
       expect(completed).toBe(false)
@@ -218,7 +216,9 @@ describe('JWT-scoped overview reads', () => {
       'America/New_York',
       new Date('2026-11-03T12:00:00Z')
     )
-    expect(result.growth.data?.metrics.users).toBe(0)
+    expect(result.activity.data?.total).toBe(0)
+    for (const table of ['studies', 'study_caption_vote_events', 'images'])
+      expect(mock.calls.some((call) => call.table === table)).toBe(false)
     const recent = mock.calls.find((call) => call.table === 'caption_requests')!
     expect(recent.filters).toEqual([])
     for (const call of mock.calls.filter(

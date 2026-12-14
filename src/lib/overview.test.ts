@@ -4,13 +4,11 @@ import {
   getOverviewPeriod,
   overviewDay,
   rankOverviewCaptions,
-  studyStatus,
 } from './overview'
 import { createOverviewPreview } from './overview-preview'
 import type {
   OverviewResult,
   OverviewSources,
-  OverviewStudy,
   OverviewVote,
 } from '@/types/overview'
 
@@ -18,16 +16,11 @@ const now = new Date('2026-11-12T16:00:00Z')
 const period = getOverviewPeriod('UTC', now)
 const ok = <T>(data: T): OverviewResult<T> => ({ data, error: null })
 const empty = (): OverviewSources => ({
-  profiles: ok([]),
-  images: ok([]),
-  captions: ok([]),
   requests: ok([]),
   votes: ok([]),
   shares: ok([]),
   screenshots: ok([]),
-  studies: ok([]),
   participations: ok([]),
-  studyVotes: ok([]),
   captionDetails: ok([]),
 })
 const totals = {
@@ -39,15 +32,6 @@ const totals = {
 const ancient = '2025-01-01T12:00:00Z'
 const today = '2026-11-12T12:00:00Z'
 const future = '2026-11-13T12:00:00Z'
-const study = (fields: Partial<OverviewStudy> = {}): OverviewStudy => ({
-  id: 1,
-  slug: 'Test study',
-  created_datetime_utc: ancient,
-  start_datetime_utc: null,
-  end_datetime_utc: null,
-  is_private: false,
-  ...fields,
-})
 const vote = (fields: Partial<OverviewVote> = {}): OverviewVote => ({
   id: 'vote',
   profile_id: 'person',
@@ -87,23 +71,23 @@ describe('overview historical calendar', () => {
   })
 })
 
-describe('historical growth and activity', () => {
+describe('historical activity', () => {
   it('includes old records and today, zero fills gaps, and excludes future records', () => {
     const sources = empty()
-    sources.profiles = ok([
-      { id: 'old', created_datetime_utc: ancient },
-      { id: 'today', created_datetime_utc: today },
-      { id: 'now', created_datetime_utc: now.toISOString() },
-      { id: 'future', created_datetime_utc: future },
+    sources.requests = ok([
+      { id: 'old', profile_id: 'a', created_datetime_utc: ancient },
+      { id: 'today', profile_id: 'b', created_datetime_utc: today },
+      { id: 'now', profile_id: 'c', created_datetime_utc: now.toISOString() },
+      { id: 'future', profile_id: 'd', created_datetime_utc: future },
     ])
     const result = buildOverviewDashboard(period, sources, totals, now)
-    expect(result.growth.data?.metrics.users).toBe(3)
-    expect(result.growth.data?.daily[0]).toMatchObject({
+    expect(result.activity.data?.total).toBe(3)
+    expect(result.activity.data?.daily[0]).toEqual({
       date: '2025-01-01',
       users: 1,
     })
-    expect(result.growth.data?.daily[1].users).toBe(0)
-    expect(result.growth.data?.daily.at(-1)).toMatchObject({
+    expect(result.activity.data?.daily[1].users).toBe(0)
+    expect(result.activity.data?.daily.at(-1)).toEqual({
       date: '2026-11-12',
       users: 2,
     })
@@ -167,49 +151,9 @@ describe('historical growth and activity', () => {
     const sources = empty()
     sources.votes = { data: null, error: 'Access denied' }
     const result = buildOverviewDashboard(period, sources, totals, now)
-    expect(result.growth.data).not.toBeNull()
-    expect(result.studies.data).not.toBeNull()
     expect(result.activity.data).toBeNull()
     expect(result.performance.data).toBeNull()
     expect(result.performance.error).toBeTruthy()
-  })
-})
-
-describe('study progress', () => {
-  it('classifies visibility and schedule without treating private studies as open', () => {
-    expect(studyStatus(study(), now)).toBe('Open')
-    expect(studyStatus(study({ is_private: true }), now)).toBe('Private')
-    expect(studyStatus(study({ start_datetime_utc: future }), now)).toBe(
-      'Scheduled'
-    )
-    expect(
-      studyStatus(study({ end_datetime_utc: now.toISOString() }), now)
-    ).toBe('Ended')
-  })
-  it('counts historical and current participants and votes, and puts open studies first', () => {
-    const sources = empty()
-    sources.studies = ok([study({ id: 2, is_private: true }), study()])
-    sources.participations = ok([
-      { study_id: 1, profile_id: 'alice', started_at: ancient },
-      { study_id: 1, profile_id: 'alice', started_at: today },
-      { study_id: 2, profile_id: 'alice', started_at: today },
-      { study_id: 1, profile_id: 'bob', started_at: today },
-      { study_id: 1, profile_id: 'future', started_at: future },
-    ])
-    sources.studyVotes = ok([
-      { id: 1, created_datetime_utc: ancient, mapping: { study_id: 1 } },
-      { id: 2, created_datetime_utc: today, mapping: { study_id: 1 } },
-      { id: 3, created_datetime_utc: ancient, mapping: null },
-      { id: 4, created_datetime_utc: future, mapping: { study_id: 1 } },
-    ])
-    const result = buildOverviewDashboard(period, sources, totals, now).studies
-      .data!
-    expect(result.open).toBe(1)
-    expect(result.private).toBe(1)
-    expect(result.participants).toBe(2)
-    expect(result.votes).toBe(2)
-    expect(result.rows.map((row) => row.id)).toEqual([1, 2])
-    expect(result.rows[0]).toMatchObject({ participants: 2, votes: 2 })
   })
 })
 
@@ -279,8 +223,6 @@ describe('dashboard preview', () => {
     'uses the same historical calculations as live data in %s',
     (zone) => {
       const data = createOverviewPreview(zone, 'populated', now)
-      expect(data.growth.data?.metrics.users).toBe(151 + 108)
-      expect(data.studies.data?.open).toBe(3)
       expect(data.performance.data?.captions).toHaveLength(5)
       expect(data.activity.data?.total).toBeGreaterThan(0)
     }

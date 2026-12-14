@@ -5,7 +5,6 @@ type Row<T extends keyof Database['public']['Tables']> =
 export type OverviewResult<T> =
   | { data: T; error: null }
   | { data: null; error: string }
-export type GrowthMetric = 'users' | 'images' | 'captions'
 export type OverviewPeriod = {
   timeZone: string
   end: string
@@ -19,44 +18,18 @@ export type OverviewActivity = OverviewTimestamp & { profile_id: string | null }
 export type OverviewVote = OverviewActivity &
   Pick<Row<'caption_votes'>, 'caption_id' | 'vote_value'>
 export type OverviewShare = OverviewActivity & { caption_id: string | null }
-export type OverviewStudy = Pick<
-  Row<'studies'>,
-  | 'id'
-  | 'slug'
-  | 'created_datetime_utc'
-  | 'start_datetime_utc'
-  | 'end_datetime_utc'
-  | 'is_private'
->
 export type OverviewParticipation = Pick<
   Row<'study_participations'>,
   'profile_id' | 'study_id' | 'started_at'
 >
-export type OverviewStudyVote = OverviewTimestamp & {
-  mapping: { study_id: number } | null
-}
 export type CaptionSummary = Pick<Row<'captions'>, 'id' | 'content'>
 export type OverviewSources = {
-  profiles: OverviewResult<OverviewTimestamp[]>
-  images: OverviewResult<OverviewTimestamp[]>
-  captions: OverviewResult<OverviewTimestamp[]>
   requests: OverviewResult<OverviewActivity[]>
   votes: OverviewResult<OverviewVote[]>
   shares: OverviewResult<OverviewShare[]>
   screenshots: OverviewResult<OverviewTimestamp[]>
-  studies: OverviewResult<OverviewStudy[]>
   participations: OverviewResult<OverviewParticipation[]>
-  studyVotes: OverviewResult<OverviewStudyVote[]>
   captionDetails: OverviewResult<CaptionSummary[]>
-}
-export type GrowthSeriesPoint = { date: string } & Record<GrowthMetric, number>
-export type StudyStatus = 'Open' | 'Scheduled' | 'Ended' | 'Private'
-export type StudyProgressRow = {
-  id: number
-  name: string
-  status: StudyStatus
-  participants: number
-  votes: number
 }
 export type CaptionPerformanceRow = {
   id: string
@@ -75,25 +48,12 @@ export type OverviewDashboardData = {
     'users' | 'captions' | 'shares' | 'screenshots',
     OverviewResult<number>
   >
-  growth: OverviewResult<{
-    metrics: Record<GrowthMetric, number>
-    daily: GrowthSeriesPoint[]
-  }>
   activity: OverviewResult<{
     total: number
     dailyAverage: number
     returning: number
     daily: { date: string; users: number }[]
     breakdown: { name: string; users: number }[]
-  }>
-  studies: OverviewResult<{
-    open: number
-    scheduled: number
-    ended: number
-    private: number
-    participants: number
-    votes: number
-    rows: StudyProgressRow[]
   }>
   performance: OverviewResult<{
     positive: number

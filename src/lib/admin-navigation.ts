@@ -553,6 +553,7 @@ export const ADMIN_PAGES = ADMIN_NAVIGATION.flatMap((group) =>
  * the full grouped navigation.
  */
 export const EVERYDAY_PAGE_IDS = [
+  'overview',
   'studies',
   'study-quick',
   'images',

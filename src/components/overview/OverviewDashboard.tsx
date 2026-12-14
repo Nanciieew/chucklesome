@@ -9,8 +9,6 @@ import {
   Camera,
   CheckCircle2,
   FileText,
-  FlaskConical,
-  Images,
   Share2,
   Users,
   AlertCircle,
@@ -23,8 +21,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
   XAxis,
   YAxis,
 } from 'recharts'
@@ -38,11 +34,9 @@ import { useTimeZone } from '@/components/TimeZoneContext'
 import { readOverviewStream } from '@/lib/overview-stream'
 import { cn } from '@/lib/utils'
 import type {
-  GrowthMetric,
   OverviewDashboardData,
   OverviewDashboardUpdate,
   OverviewResult,
-  StudyStatus,
 } from '@/types/overview'
 
 const number = (value: number) =>
@@ -61,30 +55,6 @@ const compact = (value: number) =>
     notation: 'compact',
     maximumFractionDigits: 1,
   }).format(value)
-const GROWTH = {
-  users: {
-    label: 'New users',
-    icon: Users,
-    href: '/users',
-  },
-  images: {
-    label: 'New images',
-    icon: Images,
-    href: '/images',
-  },
-  captions: {
-    label: 'New captions',
-    icon: FileText,
-    href: '/captions',
-  },
-} as const
-const statusStyle: Record<StudyStatus, string> = {
-  Open: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  Scheduled: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  Ended: 'bg-slate-500/10 text-slate-600 dark:text-slate-400',
-  Private: 'bg-violet-500/10 text-violet-700 dark:text-violet-400',
-}
-
 function Metric({
   label,
   value,
@@ -274,7 +244,6 @@ export default function OverviewDashboard({
   )
   const [error, setError] = useState<string | null>(null)
   const [refresh, setRefresh] = useState(0)
-  const [metric, setMetric] = useState<GrowthMetric>('captions')
   const retry = () => setRefresh((value) => value + 1)
   const href = (path: string) => (preview ? '/admin-preview' : path)
   useEffect(() => {
@@ -384,10 +353,8 @@ export default function OverviewDashboard({
             className="flex flex-wrap gap-2 border-b border-border/60 pb-4"
           >
             {[
-              ['growth', 'Growth', TrendingUp],
               ['active-users', 'Active users', Activity],
               ['caption-performance', 'Caption performance', BarChart3],
-              ['study-progress', 'Study progress', FlaskConical],
             ].map(([id, label, Icon]) => {
               const SectionIcon = Icon as LucideIcon
               return (
@@ -405,123 +372,6 @@ export default function OverviewDashboard({
               )
             })}
           </nav>
-
-          <Panel
-            id="growth"
-            title="Growth"
-            description="New people and content across the full history."
-            icon={TrendingUp}
-            href={href('/insights')}
-          >
-            <SectionState result={data?.growth} retry={retry}>
-              {(growth) => (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    {(Object.keys(GROWTH) as GrowthMetric[]).map((key) => (
-                      <Metric
-                        key={key}
-                        label={GROWTH[key].label}
-                        value={growth.metrics[key]}
-                        icon={GROWTH[key].icon}
-                        href={href(GROWTH[key].href)}
-                        accent={metric === key}
-                      />
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div
-                      role="group"
-                      aria-label="Growth chart metric"
-                      className="inline-flex flex-wrap rounded-lg bg-muted/70 p-1"
-                    >
-                      {(Object.keys(GROWTH) as GrowthMetric[]).map((key) => (
-                        <button
-                          key={key}
-                          type="button"
-                          aria-pressed={metric === key}
-                          onClick={() => setMetric(key)}
-                          className={cn(
-                            'rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                            metric === key
-                              ? 'bg-background text-foreground shadow-sm'
-                              : 'text-muted-foreground hover:text-foreground'
-                          )}
-                        >
-                          {GROWTH[key].label}
-                        </button>
-                      ))}
-                    </div>
-                    <ChartLegend active={GROWTH[metric].label} />
-                  </div>
-                  {growth.daily.every((point) => point[metric] === 0) ? (
-                    <Empty>
-                      No {GROWTH[metric].label.toLowerCase()} have been
-                      recorded.
-                    </Empty>
-                  ) : (
-                    <figure
-                      aria-label={`${GROWTH[metric].label} per day across the full history`}
-                    >
-                      <ChartContainer
-                        className="h-60 w-full aspect-auto"
-                        config={{
-                          [metric]: {
-                            label: GROWTH[metric].label,
-                            color: 'hsl(var(--primary))',
-                          },
-                        }}
-                      >
-                        <LineChart
-                          accessibilityLayer
-                          data={growth.daily}
-                          margin={{ top: 12, right: 14, left: -15, bottom: 0 }}
-                        >
-                          <CartesianGrid
-                            vertical={false}
-                            strokeDasharray="3 3"
-                          />
-                          <XAxis
-                            dataKey="date"
-                            tickFormatter={day}
-                            tickLine={false}
-                            axisLine={false}
-                            tickMargin={10}
-                            minTickGap={15}
-                          />
-                          <YAxis
-                            allowDecimals={false}
-                            tickFormatter={compact}
-                            tickLine={false}
-                            axisLine={false}
-                          />
-                          <ChartTooltip
-                            content={
-                              <ChartTooltipContent
-                                labelFormatter={(label) => day(String(label))}
-                              />
-                            }
-                          />
-                          <Line
-                            type="monotone"
-                            dataKey={metric}
-                            stroke="hsl(var(--primary))"
-                            strokeWidth={3}
-                            dot={growth.daily.length <= 31 ? { r: 3 } : false}
-                            activeDot={{ r: 5 }}
-                            isAnimationActive
-                            animationDuration={650}
-                          />
-                        </LineChart>
-                      </ChartContainer>
-                      <figcaption className="mt-2 text-xs text-muted-foreground">
-                        Daily counts include all saved records through today.
-                      </figcaption>
-                    </figure>
-                  )}
-                </>
-              )}
-            </SectionState>
-          </Panel>
 
           <div className="grid items-start gap-6 xl:grid-cols-2">
             <Panel
@@ -891,132 +741,6 @@ export default function OverviewDashboard({
             </Panel>
           </div>
 
-          <Panel
-            id="study-progress"
-            title="Study progress"
-            description="Current study status, with participation and votes across the full history."
-            icon={FlaskConical}
-            href={href('/studies')}
-          >
-            <SectionState result={data?.studies} retry={retry}>
-              {(studies) => (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <Metric
-                      label="Open studies"
-                      value={studies.open}
-                      icon={FlaskConical}
-                      accent
-                    />
-                    <Metric
-                      label="Participants"
-                      value={studies.participants}
-                      icon={Users}
-                    />
-                    <Metric
-                      label="Study votes"
-                      value={studies.votes}
-                      icon={CheckCircle2}
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    {[
-                      ['Open', studies.open],
-                      ['Scheduled', studies.scheduled],
-                      ['Ended', studies.ended],
-                      ['Private', studies.private],
-                    ].map(([status, count]) => (
-                      <span
-                        key={status as string}
-                        className={cn(
-                          'rounded-full px-2.5 py-1 font-medium',
-                          statusStyle[status as StudyStatus]
-                        )}
-                      >
-                        {status} · {count}
-                      </span>
-                    ))}
-                  </div>
-                  {studies.rows.length === 0 ? (
-                    <Empty>
-                      No studies are available yet. Create a study to begin
-                      tracking participation.
-                    </Empty>
-                  ) : (
-                    <div className="overflow-x-auto rounded-xl border">
-                      <table className="w-full min-w-[450px] text-left text-xs">
-                        <caption className="sr-only">
-                          Recent studies, with open studies first. Participants
-                          and votes include the full history.
-                        </caption>
-                        <thead className="bg-muted/60 text-muted-foreground">
-                          <tr>
-                            {['Id', 'Study', 'Status', 'People', 'Votes'].map(
-                              (label) => (
-                                <th
-                                  key={label}
-                                  scope="col"
-                                  className="px-3 py-3 font-medium"
-                                >
-                                  {label}
-                                </th>
-                              )
-                            )}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                          {studies.rows.map((study) => (
-                            <tr
-                              key={study.id}
-                              className="transition-colors hover:bg-muted/40"
-                            >
-                              <td className="px-3 py-3 font-mono">
-                                <Link
-                                  href={href(`/study/${study.id}`)}
-                                  className="text-primary underline-offset-4 hover:underline"
-                                >
-                                  {study.id}
-                                </Link>
-                              </td>
-                              <td className="max-w-52 px-3 py-3">
-                                <Link
-                                  href={href(`/study/${study.id}`)}
-                                  className="line-clamp-2 font-medium text-foreground hover:text-primary"
-                                >
-                                  {study.name}
-                                </Link>
-                              </td>
-                              <td className="px-3 py-3">
-                                <span
-                                  className={cn(
-                                    'inline-block rounded-full px-2 py-1 font-medium',
-                                    statusStyle[study.status]
-                                  )}
-                                >
-                                  {study.status}
-                                </span>
-                              </td>
-                              <td className="px-3 py-3 tabular-nums">
-                                {number(study.participants)}
-                              </td>
-                              <td className="px-3 py-3 tabular-nums">
-                                {number(study.votes)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Open public studies appear first, then scheduled, private,
-                    and ended studies. Participants are people who started a
-                    study; votes must have a study association.
-                  </p>
-                </>
-              )}
-            </SectionState>
-          </Panel>
         </>
       )}
     </div>
