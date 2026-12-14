@@ -327,8 +327,9 @@ async function loadAuthorizedOverview(
     requestsPromise,
     votesPromise,
     sharesPromise,
-  ]).then(([requests, votes, shares]) => {
-    const result = summarize({ requests, votes, shares })
+    participationsPromise,
+  ]).then(([requests, votes, shares, participations]) => {
+    const result = summarize({ requests, votes, shares, participations })
     publish({ activity: result.activity })
     return result
   })

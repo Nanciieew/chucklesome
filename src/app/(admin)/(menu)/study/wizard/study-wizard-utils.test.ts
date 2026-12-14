@@ -5,6 +5,7 @@ import {
   clearLegacyWizardDraft,
   combineImageSetMembers,
   ensureUniqueSlug,
+  getHiddenImageSetReason,
   haveSameImageIds,
   normalizeSlug,
   reconcileImageSetSelection,
@@ -150,5 +151,21 @@ describe("legacy draft cleanup", () => {
       },
     });
     expect(() => clearLegacyWizardDraft()).not.toThrow();
+  });
+});
+
+describe("getHiddenImageSetReason", () => {
+  it("hides test-like, empty, and generation batch sets", () => {
+    expect(getHiddenImageSetReason({ slug: "my-test-set", imageCount: 4 })).toBe("test");
+    expect(getHiddenImageSetReason({ slug: "TMP_upload", imageCount: 4 })).toBe("test");
+    expect(getHiddenImageSetReason({ slug: "pilot", description: "QA run", imageCount: 4 })).toBe("test");
+    expect(getHiddenImageSetReason({ slug: "pilot", imageCount: 0 })).toBe("empty");
+    expect(
+      getHiddenImageSetReason({ slug: "campus-generation-1730000000000-1", imageCount: 8 })
+    ).toBe("batch");
+  });
+  it("keeps real sets, including words that only contain a test word", () => {
+    expect(getHiddenImageSetReason({ slug: "contest-finalists", imageCount: 12 })).toBeNull();
+    expect(getHiddenImageSetReason({ slug: "latest-memes", imageCount: 12 })).toBeNull();
   });
 });

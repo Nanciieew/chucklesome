@@ -1077,16 +1077,18 @@ export class CaptionService {
     }
 
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("captions")
         .update({ content: trimmed })
-        .eq("id", captionId);
+        .eq("id", captionId)
+        .select("id");
 
       if (error) {
         console.error(`Error updating caption ${captionId}:`, error);
         return false;
       }
-      return true;
+      // Row-level security can turn an update into a silent no-op; report that as a failure.
+      return (data?.length ?? 0) > 0;
     } catch (error) {
       console.error(`Error updating caption ${captionId}:`, error);
       return false;

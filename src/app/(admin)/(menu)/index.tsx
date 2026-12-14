@@ -7,7 +7,7 @@ import AdminNavigationGuide from '@/components/AdminNavigationGuide';
 import { searchAdminPages } from '@/lib/admin-navigation';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useSidebarOffset } from '@/hooks/useSidebarOffset';
-import { Menu as MenuIcon, LogOut, Sun, Moon, Search, Bell, User } from 'lucide-react';
+import { Menu as MenuIcon, LogOut, Sun, Moon, Search, Bell, User, Compass } from 'lucide-react';
 import { AppSwitcher } from '@/components/AppSwitcher';
 import { cn } from '@/lib/utils';
 import { useTheme } from 'next-themes';
@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { useEffect, useState, useRef } from 'react';
 import { checkAuth } from '@/utils/auth';
 import TimezoneSelect from '@/components/TimezoneSelect';
+import StartHereTour, { START_HERE_EVENT } from '@/components/StartHereTour';
 
 import ImagesPage from './images/page'
 import ImagesClient from './images/ImagesClient'
@@ -303,6 +304,18 @@ export default function Menu({ previewContent }: { previewContent?: React.ReactN
 
         {/* Right corner accessories */}
         <div className="flex items-center gap-3">
+          {!isPreview && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => window.dispatchEvent(new Event(START_HERE_EVENT))}
+              className="rounded-lg gap-1.5"
+              title="Replay the Start here tour"
+            >
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Start here</span>
+            </Button>
+          )}
           {/* Theme switcher */}
           <Button
             variant="ghost"
@@ -477,6 +490,7 @@ export default function Menu({ previewContent }: { previewContent?: React.ReactN
       {/* Body Container */}
       <div className="flex flex-1 pt-14">
         <Sidebar preview={isPreview} />
+        {!isPreview && <StartHereTour />}
 
         {/* main content */}
         <main
