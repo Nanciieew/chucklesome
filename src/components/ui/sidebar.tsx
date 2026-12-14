@@ -15,15 +15,15 @@ import {
   FlaskConical,
   LogOut,
   Settings,
-  Wand2,
+  Zap,
+  UserCog,
   Images,
   FileText,
-  Flag,
   SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react'
 import {
-  ADVANCED_NAVIGATION,
+  OTHER_NAVIGATION,
   EVERYDAY_PAGES,
   getAdminNavigation,
   isEverydayPage,
@@ -48,15 +48,15 @@ import {
 import { useTheme } from 'next-themes'
 
 const EVERYDAY_ICONS: Record<string, LucideIcon> = {
-  overview: Home,
   studies: FlaskConical,
-  'study-wizard': Wand2,
+  'study-quick': Zap,
   images: Images,
   captions: FileText,
-  'reported-captions': Flag,
+  users: UserCog,
 }
 
 const GROUP_ICONS = {
+  overview: Home,
   content: PanelsTopLeft,
   'caption-generation': Bot,
   studies: FlaskConical,
@@ -75,13 +75,13 @@ export default function Sidebar({
   const { theme, setTheme } = useTheme()
   const [collapsed, setCollapsed] = useState(false)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
-  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [othersOpen, setOthersOpen] = useState(false)
   const [showLogout, setShowLogout] = useState(false)
   const [hydrated, setHydrated] = useState(false)
   const activeGroup = getAdminNavigation(pathname)?.group.id
   const activePage = getAdminNavigation(pathname)?.page.id
-  // Pages outside the everyday list keep Advanced open so the current page stays visible.
-  const onAdvancedPage = Boolean(activePage) && !isEverydayPage(activePage)
+  // Pages outside the everyday list keep Others open so the current page stays visible.
+  const onOthersPage = Boolean(activePage) && !isEverydayPage(activePage)
   const publicRoutes = ['/', '/sign-in', '/forgot-password', '/reset-password']
   const isAdminRoute =
     Boolean(pathname) &&
@@ -93,7 +93,7 @@ export default function Sidebar({
     try {
       setCollapsed(localStorage.getItem('sidebar.collapsed') === 'true')
       groups = parseSidebarGroups(localStorage.getItem('sidebar.groups.v2'))
-      setAdvancedOpen(localStorage.getItem('sidebar.advanced') === 'true')
+      setOthersOpen(localStorage.getItem('sidebar.advanced') === 'true')
     } catch {
       /* Navigation remains usable when storage is unavailable. */
     }
@@ -137,19 +137,19 @@ export default function Sidebar({
   useEffect(() => {
     if (!hydrated) return
     try {
-      localStorage.setItem('sidebar.advanced', String(advancedOpen))
+      localStorage.setItem('sidebar.advanced', String(othersOpen))
     } catch {
       /* Optional preference. */
     }
-  }, [advancedOpen, hydrated])
+  }, [othersOpen, hydrated])
 
   useEffect(() => {
     if (activeGroup) setOpenGroups((prev) => ({ ...prev, [activeGroup]: true }))
   }, [activeGroup, pathname])
 
   useEffect(() => {
-    if (onAdvancedPage) setAdvancedOpen(true)
-  }, [onAdvancedPage])
+    if (onOthersPage) setOthersOpen(true)
+  }, [onOthersPage])
 
   useEffect(() => {
     if (preview) return
@@ -199,6 +199,7 @@ export default function Sidebar({
                   aria-label={collapsed ? entry.label : undefined}
                   title={collapsed ? entry.label : entry.description}
                   aria-current={active ? 'page' : undefined}
+                  data-tour={`nav-${entry.id}`}
                   className={cn(
                     'relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                     active
@@ -217,19 +218,19 @@ export default function Sidebar({
         <div className="mt-4 border-t border-sidebar-border pt-3">
           <button
             type="button"
-            aria-expanded={!collapsed && advancedOpen}
-            aria-controls="nav-advanced"
-            aria-label={collapsed ? 'Advanced' : undefined}
-            title="Setup, generation internals, audience data, access, and reports"
+            aria-expanded={!collapsed && othersOpen}
+            aria-controls="nav-others"
+            aria-label={collapsed ? 'Others' : undefined}
+            title="Overview, setup, generation internals, audience data, access, and reports"
             onClick={() => {
               if (collapsed) {
                 setCollapsed(false)
-                setAdvancedOpen(true)
-              } else setAdvancedOpen((open) => !open)
+                setOthersOpen(true)
+              } else setOthersOpen((open) => !open)
             }}
             className={cn(
               'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-              onAdvancedPage && !advancedOpen
+              onOthersPage && !othersOpen
                 ? 'bg-primary/10 text-sidebar-accent-foreground'
                 : 'text-sidebar-foreground/70'
             )}
@@ -237,12 +238,12 @@ export default function Sidebar({
             <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
             {!collapsed && (
               <>
-                <span className="min-w-0 flex-1">Advanced</span>
+                <span className="min-w-0 flex-1">Others</span>
                 <ChevronDown
                   aria-hidden="true"
                   className={cn(
                     'h-4 w-4 shrink-0 transition-transform duration-200',
-                    advancedOpen && 'rotate-180'
+                    othersOpen && 'rotate-180'
                   )}
                 />
               </>
@@ -251,13 +252,13 @@ export default function Sidebar({
         </div>
 
         <ul
-          id="nav-advanced"
-          hidden={collapsed || !advancedOpen}
+          id="nav-others"
+          hidden={collapsed || !othersOpen}
           className="mt-1 space-y-1 animate-in fade-in-0 slide-in-from-top-1 duration-200"
         >
-          {ADVANCED_NAVIGATION.map((group) => {
+          {OTHER_NAVIGATION.map((group) => {
             const Icon = GROUP_ICONS[group.id as keyof typeof GROUP_ICONS]
-            const active = onAdvancedPage && activeGroup === group.id
+            const active = onOthersPage && activeGroup === group.id
             const open = openGroups[group.id] ?? false
             return (
               <li key={group.id}>

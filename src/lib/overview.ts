@@ -189,6 +189,18 @@ export function buildOverviewDashboard(
       { name: 'Requested captions', rows: sources.requests.data },
       { name: 'Voted', rows: sources.votes.data },
       { name: 'Shared', rows: sources.shares.data },
+      // Study participants are active people too; this source is optional.
+      ...(sources.participations.data
+        ? [
+            {
+              name: 'Joined a study',
+              rows: sources.participations.data.map((row) => ({
+                profile_id: row.profile_id,
+                created_datetime_utc: row.started_at,
+              })),
+            },
+          ]
+        : []),
     ]
     const usersByDay = new Map<string, Set<string>>()
     const activeUsers = new Set<string>()

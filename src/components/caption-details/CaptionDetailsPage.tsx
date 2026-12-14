@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/hooks/use-toast";
-import { ArrowLeft, ChevronDown, Copy, ExternalLink } from "lucide-react";
+import { ArrowLeft, ChevronDown, Copy, ExternalLink, Pencil } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { useTimeZone } from "@/components/TimeZoneContext";
 
 interface CaptionDetailsPageProps {
@@ -48,6 +49,9 @@ export default function CaptionDetailsPage({ captionId }: CaptionDetailsPageProp
   const [imageError, setImageError] = useState(false);
   const [openResponseId, setOpenResponseId] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<Record<string, unknown> | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -162,6 +166,38 @@ export default function CaptionDetailsPage({ captionId }: CaptionDetailsPageProp
     });
   };
 
+  const startEditing = () => {
+    setDraft(caption?.content ?? "");
+    setIsEditing(true);
+  };
+
+  const handleSave = async () => {
+    if (!caption) return;
+    const next = draft.trim();
+    if (!next) {
+      toast({ title: "Caption cannot be empty", variant: "destructive" });
+      return;
+    }
+    if (next === caption.content) {
+      setIsEditing(false);
+      return;
+    }
+    setIsSaving(true);
+    const saved = await CaptionService.updateCaption(caption.id, next);
+    setIsSaving(false);
+    if (!saved) {
+      toast({
+        title: "Caption not saved",
+        description: "The caption could not be updated. Try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setCaption({ ...caption, content: next });
+    setIsEditing(false);
+    toast({ title: "Caption saved" });
+  };
+
   const statusBadges = useMemo(() => {
     if (!caption) return [];
     return [
@@ -234,20 +270,63 @@ export default function CaptionDetailsPage({ captionId }: CaptionDetailsPageProp
                             Caption ID: <span className="text-foreground">{caption.id}</span>
                           </p>
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={handleCopy}
-                          disabled={!caption.content}
-                          className="bg-background"
-                        >
-                          <Copy className="h-4 w-4 mr-1" />
-                          Copy
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          {!isEditing && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={startEditing}
+                              className="bg-background"
+                            >
+                              <Pencil className="h-4 w-4 mr-1" />
+                              Edit caption
+                            </Button>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleCopy}
+                            disabled={!caption.content}
+                            className="bg-background"
+                          >
+                            <Copy className="h-4 w-4 mr-1" />
+                            Copy
+                          </Button>
+                        </div>
                       </div>
-                      <p className="text-base leading-relaxed whitespace-pre-wrap font-sans">
-                        {caption.content || "-"}
-                      </p>
+                      {isEditing ? (
+                        <div className="space-y-2">
+                          <Textarea
+                            aria-label="Caption text"
+                            value={draft}
+                            onChange={(event) => setDraft(event.target.value)}
+                            rows={4}
+                            className="font-sans text-base"
+                            autoFocus
+                          />
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setIsEditing(false)}
+                              disabled={isSaving}
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={handleSave}
+                              disabled={isSaving || !draft.trim()}
+                            >
+                              {isSaving ? "Saving..." : "Save"}
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-base leading-relaxed whitespace-pre-wrap font-sans">
+                          {caption.content || "-"}
+                        </p>
+                      )}
                     </CardContent>
                   </Card>
 

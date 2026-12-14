@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import {
   ADMIN_NAVIGATION,
   ADMIN_PAGES,
-  ADVANCED_NAVIGATION,
+  OTHER_NAVIGATION,
   EVERYDAY_PAGES,
   getAdminNavigation,
   parseSidebarGroups,
@@ -159,22 +159,21 @@ describe('navigation preferences and job return links', () => {
   })
 })
 
-describe('everyday and advanced navigation', () => {
-  it('pins a short everyday list and keeps every other page under Advanced exactly once', () => {
+describe('everyday and other navigation', () => {
+  it('pins a short everyday list and keeps every other page under Others exactly once', () => {
     expect(EVERYDAY_PAGES.map((page) => page.label)).toEqual([
-      'Overview',
       'All Studies',
-      'Study Wizard',
+      'Quick Study',
       'All Images',
       'Caption Management',
-      'Reported Captions',
+      'Users',
     ])
-    const advanced = ADVANCED_NAVIGATION.flatMap((group) =>
+    const advanced = OTHER_NAVIGATION.flatMap((group) =>
       group.sections.flatMap((section) => section.pages.map((page) => page.id))
     )
     const everyday = EVERYDAY_PAGES.map((page) => page.id)
     expect(advanced.some((id) => everyday.includes(id))).toBe(false)
     expect(new Set([...advanced, ...everyday]).size).toBe(ADMIN_PAGES.length)
-    expect(ADVANCED_NAVIGATION.map((group) => group.id)).not.toContain('overview')
+    expect(OTHER_NAVIGATION.map((group) => group.id)).toContain('overview')
   })
 })

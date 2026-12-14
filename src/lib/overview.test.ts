@@ -136,7 +136,32 @@ describe('historical growth and activity', () => {
     expect(active.daily.at(-1)?.users).toBe(2)
     expect(active.dailyAverage).toBe(3 / data.period.days.length)
     expect(active.returning).toBe(1)
-    expect(active.breakdown.map((item) => item.users)).toEqual([1, 2, 1])
+    expect(active.breakdown.map((item) => item.users)).toEqual([1, 2, 1, 0])
+  })
+  it('counts study participants as active people, deduplicated with other activity', () => {
+    const sources = empty()
+    sources.votes = ok([vote({ profile_id: 'alice', created_datetime_utc: today })])
+    sources.participations = ok([
+      { profile_id: 'alice', study_id: 1, started_at: today },
+      { profile_id: 'carol', study_id: 1, started_at: ancient },
+      { profile_id: 'dana', study_id: 1, started_at: future },
+    ])
+    const active = buildOverviewDashboard(period, sources, totals, now).activity
+      .data!
+    expect(active.total).toBe(2)
+    expect(active.daily[0].users).toBe(1)
+    expect(active.breakdown.at(-1)).toEqual({ name: 'Joined a study', users: 2 })
+  })
+  it('still reports activity when study participation is unavailable', () => {
+    const sources = empty()
+    sources.votes = ok([vote()])
+    sources.participations = { data: null, error: 'denied' }
+    const active = buildOverviewDashboard(period, sources, totals, now).activity
+      .data!
+    expect(active.total).toBe(1)
+    expect(active.breakdown.map((item) => item.name)).not.toContain(
+      'Joined a study'
+    )
   })
   it('isolates failed sources instead of replacing unavailable metrics with zero', () => {
     const sources = empty()

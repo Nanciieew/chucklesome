@@ -549,16 +549,15 @@ export const ADMIN_PAGES = ADMIN_NAVIGATION.flatMap((group) =>
 
 /**
  * Pages a first-time admin needs day to day. The sidebar pins these at the top
- * and tucks every other page under Advanced; search and breadcrumbs still use
+ * and tucks every other page under Others; search and breadcrumbs still use
  * the full grouped navigation.
  */
 export const EVERYDAY_PAGE_IDS = [
-  'overview',
   'studies',
-  'study-wizard',
+  'study-quick',
   'images',
   'captions',
-  'reported-captions',
+  'users',
 ] as const
 
 export const EVERYDAY_PAGES = EVERYDAY_PAGE_IDS.map((id) => {
@@ -572,7 +571,7 @@ export const isEverydayPage = (id: string | undefined) =>
   id !== undefined && everydayIds.has(id)
 
 /** The grouped navigation without the pinned pages; empty groups are dropped. */
-export const ADVANCED_NAVIGATION: AdminNavGroup[] = ADMIN_NAVIGATION.map(
+export const OTHER_NAVIGATION: AdminNavGroup[] = ADMIN_NAVIGATION.map(
   (group) => ({
     ...group,
     sections: group.sections

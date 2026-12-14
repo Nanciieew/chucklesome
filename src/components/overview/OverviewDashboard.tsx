@@ -527,7 +527,7 @@ export default function OverviewDashboard({
             <Panel
               id="active-users"
               title="Active users"
-              description="People who requested captions, voted, or shared content."
+              description="People who requested captions, voted, shared content, or joined a study."
               icon={Activity}
               href={href('/insights/user')}
             >
@@ -564,7 +564,12 @@ export default function OverviewDashboard({
                     />
                     {activity.total === 0 ? (
                       <Empty>
-                        No identifiable user activity has been recorded.
+                        No activity is visible to your account. If people have
+                        requested captions, voted, shared, or joined studies,
+                        superadmins may not yet have read access to those
+                        tables. Apply the migration
+                        20261213120000_superadmin_read_activity_tables.sql in
+                        the Supabase SQL Editor, then refresh.
                       </Empty>
                     ) : (
                       <ChartContainer
@@ -698,9 +703,10 @@ export default function OverviewDashboard({
                     </div>
                     {performance.positive + performance.negative === 0 ? (
                       <Empty>
-                        No positive or negative caption votes have been
-                        recorded. Shares and screenshots are shown separately
-                        above.
+                        No caption votes are visible to your account. If
+                        people have voted, apply the migration
+                        20261213120000_superadmin_read_activity_tables.sql so
+                        superadmins can read caption votes, then refresh.
                       </Empty>
                     ) : (
                       <>
